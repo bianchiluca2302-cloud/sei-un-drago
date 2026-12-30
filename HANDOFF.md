@@ -4,7 +4,7 @@
 
 Aggiunto il recupero in caso di errore durante il disegno 3D e una prova in tests/e2e/mondo.mjs. Verificati separatamente quattro casi del ciclo di rendering. Non è confermata la risoluzione di getUniforms in una partita reale.
 
-Prima di pubblicare eseguire npm test, node tests/e2e/mondo.mjs, node tests/e2e/partita.mjs, node tests/e2e/resistenza.mjs --animata e npm run release. Non pubblicato. Restano le prove sui telefoni fisici. Le due pubblicazioni precedenti risultavano ancora in coda al controllo.
+Prima di pubblicare eseguire npm test, node tests/e2e/mondo.mjs, node tests/e2e/partita.mjs, node tests/e2e/resistenza.mjs --animata e npm run release. Nel collaudo GitHub Actions su Linux si usa SwiftShader per la grafica locale. I tempi non sono rappresentativi delle prestazioni su telefono. Non pubblicato. Restano le prove sui telefoni fisici. Le due pubblicazioni precedenti risultavano ancora in coda al controllo.
 
 ## Stato precedente
 

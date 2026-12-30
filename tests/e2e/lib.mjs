@@ -12,8 +12,10 @@ const watchDie = () => { window.__facce = []; setInterval(() => { const v = wind
 
 export class Table {
   static async open({ url, query = '?nosw', headless = true, args = [] } = {}) {
-    const t = new Table(); t.srv = url ? null : await serve(0, { log: false }); t.url = url || t.srv.url; t.query = query;
-    t.browser = await chromium.launch({ channel: 'chrome', headless, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...args] });
+    const t = new Table(); t.srv = url ? null : await serve(0, { log: false }); t.url = url || t.srv.url; // Il runner Linux non dispone di Direct3D. Consenti il rendering software solo nelle prove locali in CI.
+    const software = process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux' && !url;
+    t.query = software ? query + '&soft' : query;
+    t.browser = await chromium.launch({ channel: 'chrome', headless, args: [...(software ? ['--use-angle=swiftshader'] : process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...args] });
     t.phones = []; t.errors = []; t.dice = new Map(); t.notes = []; t.faces = 0; return t;
   }
   async close() { for (const p of this.phones) p.bot = false; await this.browser.close().catch(() => {}); await this.srv?.close(); }
