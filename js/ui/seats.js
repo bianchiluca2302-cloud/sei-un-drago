@@ -8,7 +8,7 @@ function Order({ app, S, start, onClose }) {
   const [list, setList] = useState(start); const [moved, setMoved] = useState(null); const ids = list.filter(id => playerOf(S, id)); for (const id of start) if (!ids.includes(id)) ids.push(id);
   const go = (k, d) => { const n = [...ids]; [n[k], n[k + d]] = [n[k + d], n[k]]; play('tap'); setMoved(n[k + d]); setList(n); };
   return html`<main class="seats ok violet"><div class="seats-top short"><p class="over">Ordine dei posti</p><p>Il primo comincia. Chi è <b>sotto</b> siede alla <b>sinistra</b> di chi è sopra.</p></div>
-    <ol class="order scroll">${ids.map((id, k) => { const p = playerOf(S, id); return html`<li key=${id} class=${cx(moved === id && 'moved')}><i>${k + 1}</i><${Avatar} id=${p.pawn} s=${42} /><b>${p.name}</b><button type="button" class="up" aria-label=${`Sposta su ${p.name}`} disabled=${k === 0} onClick=${() => go(k, -1)}><${Icon} n="left" s=${24} /></button><button type="button" class="down" aria-label=${`Sposta giù ${p.name}`} disabled=${k === ids.length - 1} onClick=${() => go(k, 1)}><${Icon} n="left" s=${24} /></button></li>`; })}</ol>
+    <ol class="order scroll">${ids.map((id, k) => { const p = playerOf(S, id); return html`<li key=${id} class=${cx(moved === id && 'moved')}><i>${k + 1}</i><${Avatar} id=${p.pawn} s=${42} /><b><${Name} t=${p.name} w=${Math.min(innerWidth, 460) - 262} s=${18} min=${9} /></b><button type="button" class="up" aria-label=${`Sposta su ${p.name}`} disabled=${k === 0} onClick=${() => go(k, -1)}><${Icon} n="left" s=${24} /></button><button type="button" class="down" aria-label=${`Sposta giù ${p.name}`} disabled=${k === ids.length - 1} onClick=${() => go(k, 1)}><${Icon} n="left" s=${24} /></button></li>`; })}</ol>
     <footer class="bar"><${Btn} big icon="check" onTap=${() => { app.act('seatSort', { o: ids }); onClose(); }}>Salva ordine<//><${Btn} tone="soft" sound="back" onTap=${onClose}>Annulla<//></footer></main>`;
 }
 
@@ -26,6 +26,7 @@ export function Seats({ app, S }) {
   const { room } = app.ses; const me = room.me.pid; const on = room.online(); const boss = managerOf(S, on); const isBoss = boss === me; const acts = S.seats.acts;
   const order = seatOrder(S); const tapped = acts.filter(a => !a[1]).map(a => a[0]); const last = playerOf(S, tapped[tapped.length - 1]); const mine = order.indexOf(me); const done = seatsDone(S);
   const [skip, setSkip] = useState(false); const [sort, setSort] = useState(false); const pending = room.pending('tap'); const count = useRef(tapped.length); const vw = Math.min(innerWidth, 460); const size = Math.min(vw - 56, Math.max(200, innerHeight * 0.36)); const w = vw - 44;
+  useEffect(() => { if (!done) setSort(false); }, [done]); // qualcuno e' entrato o uscito: l'ordine si rifa' da capo
   useEffect(() => { if (tapped.length > count.current) { const own = tapped[tapped.length - 1] === me; play('seat', tapped.length - 1); buzz(own ? [30, 40, 90] : 25); } count.current = tapped.length; }, [tapped.length]);
   const bossName = playerOf(S, boss)?.name; const skipped = acts.some(a => a[0] === me && a[1]);
   const canTap = !done && (mine < 0 || skipped) && (tapped.length > 0 || isBoss);

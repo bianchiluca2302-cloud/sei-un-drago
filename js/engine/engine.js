@@ -300,7 +300,8 @@ class Game {
     if (i < 0) return;
     const prev = s.players[(i - 1 + s.players.length) % s.players.length].id;
     const wasTurn = s.turn === id;
-    if (wasTurn) { this.leavePending(); s.extra = s.extra.filter(x => x.p !== id); }
+    const quake = s.quake === 1; // a terremoto in corso il giro degli altri va finito lo stesso
+    if (wasTurn && !quake) { this.leavePending(); s.extra = s.extra.filter(x => x.p !== id); }
     const after = othersOf(s, id);
     s.players.splice(i, 1);
     s.gone.push(id);
@@ -313,9 +314,13 @@ class Game {
     if (s.phase === 'seats' && s.players.length < MIN_PLAYERS) { s.phase = 'lobby'; s.seats = null; s.step++; }
     if (s.phase !== 'play') return;
     if (s.players.length < MIN_PLAYERS) return this.toLobby();
-    s.q = s.q.filter(t => t[1] !== id);
+    s.q = s.q.map(t => t[0] === 'pause' && t[1] === id ? ['pause', prev] : t).filter(t => t[1] !== id);
     const ph = s.ph;
-    if (wasTurn) { s.turn = prev; s.q = []; s.ph = null; this.endTurn(); return; }
+    if (wasTurn) {
+      s.turn = prev; // il giro riparte da chi viene dopo quella persona
+      if (!quake) { s.q = []; s.ph = null; this.endTurn(); return; }
+    }
+    if (ph && ph.k === 'pause' && ph.a === id) ph.a = prev;
     if (!ph) return this.run();
     if (ph.by === id || ph.a === id) { this.leavePending(); s.ph = null; return this.run(); }
     if (ph.k === 'drink') { delete ph.d[id]; delete ph.ok[id]; }
@@ -695,19 +700,19 @@ const COMMANDS = {
     if (ph.k === 'go') ON_GO[ph.c](g, ph.a);
     g.run();
   },
-  /** "Fatto" (pass = passo o bevo acqua: conferma senza contare i sorsi). */
+  /** "Ho bevuto": conferma e conta i sorsi. */
   ok(g, p, a, cmd) {
     if (!inPlay(g, cmd)) {
       // Il turno e' andato avanti mentre il tocco viaggiava: vale per la bevuta rimasta in sospeso.
       const x = g.s.extra.find(y => y.p === p && y.w === 'attesa');
       if (!x) return 'stale';
-      return COMMANDS.okx(g, p, { id: x.id, pass: a.pass });
+      return COMMANDS.okx(g, p, { id: x.id });
     }
     const ph = g.s.ph;
     if (ph.k !== 'drink' || !ph.d[p]) return 'no';
     if (ph.ok[p]) return 'ok';
-    ph.ok[p] = a.pass ? 2 : 1;
-    if (!a.pass) g.P(p).sips += ph.d[p];
+    ph.ok[p] = 1;
+    g.P(p).sips += ph.d[p];
     g.settle();
   },
   okx(g, p, a) {
@@ -715,7 +720,7 @@ const COMMANDS = {
     const x = s.extra.find(y => y.id === a.id && y.p === p);
     if (!x) return 'ok';
     s.extra = s.extra.filter(y => y !== x);
-    if (!a.pass) g.P(p).sips += x.n;
+    g.P(p).sips += x.n;
   },
   ans(g, p, a, cmd) {
     if (!inPlay(g, cmd)) return 'stale';

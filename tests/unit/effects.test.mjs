@@ -339,8 +339,8 @@ test('i turni seguono l’ordine dei posti', () => {
 });
 test('chi manca lascia la bevuta in sospeso e la ritrova', () => {
   let s = landOn(4, 1);
-  s = send(s, A, 'ok'); s = send(s, B, 'ok', { pass: true });
-  assert.equal(playerOf(s, B).sips, 0, 'chi passa non conta sorsi');
+  s = send(s, A, 'ok'); s = send(s, B, 'ok');
+  assert.equal(playerOf(s, B).sips, 1, 'il passo non esiste piu: ogni conferma conta');
   assert.deepEqual(awaited(s).sort(), [C, D]);
   send(s, C, 'next', {}, { code: 'no' });
   const old = s.step;
@@ -349,4 +349,15 @@ test('chi manca lascia la bevuta in sospeso e la ritrova', () => {
   s = send(s, C, 'ok', {}, { st: old });                       // tocco partito prima del "Prosegui"
   assert.equal(playerOf(s, C).sips, 1); assert.equal(s.extra.length, 1);
   s = send(s, D, 'okx', { id: s.extra[0].id }); assert.equal(playerOf(s, D).sips, 1); assert.equal(s.extra.length, 0);
+});
+
+test('chi e di turno abbandona durante il terremoto: gli altri lo finiscono e la pausa resta', () => {
+  let s = landOn(4, 65, { pos: { [B]: 9, [C]: 9, [D]: 9 } });
+  assert.equal(s.turn, A);
+  s = send(s, A, 'leave');
+  const seen = new Set();
+  for (let k = 0; k < 30 && s.ph.k !== 'pause'; k++) { seen.add(s.ph.a); s = send(s, B, 'next'); }
+  assert.equal(s.ph.k, 'pause', 'la pausa c’e ancora');
+  for (const id of [B, C, D]) assert.equal(playerOf(s, id).pos, 8, 'tutti indietro di uno');
+  s = send(s, B, 'next'); turnOf(s, B);
 });

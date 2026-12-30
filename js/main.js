@@ -53,7 +53,7 @@ class App {
     this.ses?.close(); Object.assign(this, quiet(), extra); this.invite = null; this.back = null;
     if (!cryptoReady()) { this.ses = null; this.trouble = { title: 'Browser troppo vecchio', text: 'Apri il link con Safari o Chrome aggiornati, da un indirizzo https.' }; return this.draw(); }
     const ses = new Session({ code, saved, on: (t, d) => { if (this.ses === ses) this.event(t, d); } });
-    this.ses = ses; this.dir = new Director({ me: ses.pid, onChange: () => this.changed(), onToast: f => this.toast(toastText(this.dir.S, f)) }); this.dir.view = this.view;
+    this.ses = ses; this.dir = new Director({ me: ses.pid, onChange: () => this.changed(), onToast: f => this.toast(toastText(this.dir.S, f), f.alone ? 7000 : undefined) }); this.dir.view = this.view;
     if (location.hash.slice(1) !== code) history.replaceState(null, '', location.pathname + location.search + '#' + code);
     if (ses.room.S) this.dir.jump(ses.room.S);
     keepAwake(true); this.draw(); ses.start().catch(err => { console.warn(err); this.fail(); });

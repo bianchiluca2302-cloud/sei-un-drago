@@ -26,7 +26,10 @@ export class Director {
     const fresh = S.fx.filter(f => f.i > this.last);
     const lost = S.fxn - this.last > fresh.length || fresh.length >= FX_KEPT;
     const turns = [...this.q, ...fresh].filter(f => f.k === 'turn').length;
-    this.S = S;
+    const was = this.S.phase; this.S = S;
+    // In due, se una persona lascia si torna in lobby: chi resta deve sapere perche'.
+    const gone = was === 'play' && S.phase === 'lobby' && fresh.find(f => f.k === 'left' || f.k === 'kick');
+    if (gone) { this.jump(S); return this.onToast({ ...gone, alone: true }); }
     if (document.hidden || lost || turns > 2 || (S.phase !== 'play' && S.phase !== 'end')) return this.jump(S);
     this.last = S.fxn;
     this.q.push(...fresh);

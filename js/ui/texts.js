@@ -44,13 +44,14 @@ export function noteText(S, f) {
   }
 }
 
+const ALONE = ': per giocare servono almeno due persone, si torna in lobby';
 export function toastText(S, f) {
   switch (f.k) {
     case 'skip': return `${nameOf(S, f.p)} salta il turno`;
     case 'out': return `Si va avanti senza aspettare ${nameOf(S, f.p)}`;
     case 'join': return `${nameOf(S, f.p)} si siede al tavolo`;
-    case 'left': return `${f.n} ha lasciato la partita`;
-    case 'kick': return `${f.n} non è più al tavolo`;
+    case 'left': return `${f.n} ha lasciato la partita${f.alone ? ALONE : ''}`;
+    case 'kick': return `${f.n} non è più al tavolo${f.alone ? ALONE : ''}`;
     case 'bath': return `${nameOf(S, f.p)} va in bagno: beve ×3`;
     default: return '';
   }

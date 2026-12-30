@@ -23,7 +23,8 @@ export async function createFlat(host, { onCell, calm = false }) {
   const pawns = new Map(); let S = null, who = null, wide = false, top = 130, bottom = 130, die = null;
 
   const place = (id, X, Y, s) => { const p = pawns.get(id); if (!p) return; p.x = X; p.y = Y; p.s = s; p.e.style.transform = `translate(${X - 40}px, ${Y - 66}px) scale(${s})`; p.e.style.zIndex = Math.round(Y); };
-  const spot = (id, pos) => { const list = crowd(S.players.map(p => p.id === id ? { ...p, pos } : { ...p, pos: pawns.get(p.id)?.pos ?? p.pos })).get(pos) || [id]; const k = list.indexOf(id), o = slots(list.length)[Math.max(0, k)], c = at(pos); return [c.x + o.x * T, c.y + o.y * T + 8, o.s]; };
+  // le pedine stanno sull'icona, cosi' la scritta della casella resta leggibile
+  const spot = (id, pos) => { const list = crowd(S.players.map(p => p.id === id ? { ...p, pos } : { ...p, pos: pawns.get(p.id)?.pos ?? p.pos })).get(pos) || [id]; const k = list.indexOf(id), o = slots(list.length)[Math.max(0, k)], c = at(pos); return [c.x + o.x * T, c.y + o.y * T * 0.8 - 7, o.s * 0.9]; };
   const settle = () => { for (const p of S.players) if (pawns.has(p.id)) place(p.id, ...spot(p.id, pawns.get(p.id).pos)); };
   const look = (ms = 420) => {
     const w = root.clientWidth, h = root.clientHeight; if (!w) return; const midH = h - top - bottom; let k, cx, cy;

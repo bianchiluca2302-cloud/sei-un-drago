@@ -1,6 +1,6 @@
 # HANDOFF: Sei un drago
 
-Aggiornato il 30 dicembre 2026, ore 23:20 circa. La storia precedente è in `HANDOFF_ARCHIVIO.md`.
+Aggiornato il 30 dicembre 2026, dopo il controllo generale. La storia precedente è in `HANDOFF_ARCHIVIO.md`.
 
 Se la persona dice **"continua"** o **"riprendi"**, parti dal primo dei "Prossimi passi" non ancora fatto.
 
@@ -19,35 +19,39 @@ Richieste di Luca, tutte valide:
 - Ricaricando o uscendo si resta connessi, con tutte le precauzioni utili a un gioco così.
 - Tabellone nello stile di Monopoly GO. Menu nello stile dell'app Playus.
 
-## Stato attuale: versione 5
+## Stato attuale: versione 6, NON ancora salvata in git né pubblicata
+
+Controllo generale fatto: schermate guardate a 360x640 e 390x844 con 2, 4 e 12 giocatori, caselle provate per tipo. Correzioni scritte e `npm run release` già eseguito (versione 6). `npm test` 116 su 116.
+
+Corretto:
+- "Passo" tolto dal motore (`ok`, `okx`, validatore).
+- Terremoto (65): se chi è di turno abbandona, gli altri finiscono il giro e la pausa resta.
+- In due, chi resta vede perché si torna in lobby.
+- Avviso in sospeso: testo "La partita è andata avanti, ma questo ti restava da bere."
+- "Cambia ordine" si chiude se qualcuno entra o esce; nomi lunghi nella lista non vanno a capo a metà.
+- Bacio a 360x640 con nome lungo: i tasti uscivano dallo schermo.
+- Scelta dei nomi: 4 colonne anche con 4 persone; con tanti giocatori su schermo basso ci stanno tutti.
+- Pedine 2D più in alto e più piccole: la scritta della casella resta leggibile.
 
 | Parte | Stato |
 |---|---|
 | Regole, rete, lobby, posti, rientro, menu | fatto e provato |
-| Percorso a corsia, due tasti, ordine dei posti, tocco sulle caselle | fatto e provato, nuovo nella 5 |
-| Link temporaneo dal PC di Luca | vedi sotto |
+| Correzioni della 6 | scritte, prove nel browser da chiudere |
+| Link temporaneo dal PC di Luca | serve ancora la versione 5 |
 | GitHub Pages | **bloccato**, 404 |
 | Tabellone 3D | non pronto: ramo `tabellone-3d` e richiesta #2 (`fix/recupero-3d`) |
 | Prova su telefoni veri | nessun esito riferito |
 
-Prove della versione 5, telefoni emulati sui broker veri:
-- Node 115 su 115.
-- Partita intera: vittoria al turno 128, rivincita, 142 tiri uguali ovunque, 200 avvisi giusti, 0 errori in console.
-- Rientro e rete: 11 su 11 in un giro solo.
-- `ordine.mjs`: riordino, percorso, due tasti, abbandono e partita che continua in 3.
+Lasciati apposta: "Preferisco bere" sul bacio; nomi molto larghi tagliati con i puntini nella striscia in alto.
 
 ## Prossimi passi
 
-1. **Controllo generale, chiesto da Luca e non ancora iniziato:** "Controlla ancora tutto quello che è stato fatto per trovare cose che non tornano a logica o di funzionamento che ti ho detto, fai un check generale". Confrontare il gioco con le richieste qui sopra e con le 70 caselle, schermata per schermata, a 360x640 e 390x844, con 2, 4 e 12 giocatori. Correggere, riprovare, pubblicare. Punti da guardare per primi:
-   - il comando `pass` esiste ancora nel motore (`ok`, `okx`) ma nessun tasto lo usa più: decidere se toglierlo;
-   - "Abbandono" di chi è di turno, di chi guida il tavolo e con soli 2 giocatori;
-   - casella 69: "Preferisco bere" è rimasto apposta, perché il bacio va sempre potuto rifiutare;
-   - le caselle in cui si dichiara chi beve (`ans`) e il conteggio dei sorsi;
-   - pedine che coprono la scritta della casella, soprattutto a START;
-   - chi entra a partita iniziata e la schermata "Cambia ordine" se qualcuno esce proprio in quel momento.
+1. **Chiudere la versione 6:** eseguire `ordine.mjs`, `tocchi.mjs`, `resistenza.mjs` e `partita.mjs` (esiti non ancora letti), poi commit, push e aggiornamento del link temporaneo (sotto).
 2. Prova con 2 o 3 telefoni veri, iPhone e Android, anche su rete cellulare.
 3. Far partire GitHub Pages (sotto).
 4. Tabellone 3D: portarci anche il percorso a corsia (`drawPath` in `js/gfx/tiles.js` è solo per il 2D). Pubblicarlo solo se passa mondo, partita e resistenza.
+
+Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.mjs <giocatori>`, poi `python tests/e2e/out/tavole.py <giocatori>`; `tests/e2e/out/due.mjs` prova l'abbandono in due (`SUD_MOCK_MQTT=1`).
 
 ## Link per giocare e pubblicazione
 
@@ -79,6 +83,8 @@ Prove della versione 5, telefoni emulati sui broker veri:
 ## Cosa non ha funzionato
 
 - GitHub Actions: annullare, rilanciare e cambiare tipo di macchina non sblocca la coda.
+- Commenti `//` dentro le funzioni scritte su una riga sola (`flat.js`, `director.js`): mangiano il resto della riga. `npm test` non se ne accorge, usare `node --check`.
+- Un test della stanza ("host che cade di continuo", `kills > 5`) è fallito una volta sola, poi 4 giri puliti.
 - Collegamenti Cloudflare chiusi dopo pochi minuti perché "il nome non esiste": bastava aspettare.
 
 ## Decisioni già prese

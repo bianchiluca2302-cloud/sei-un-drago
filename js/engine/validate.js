@@ -40,7 +40,7 @@ function validPhase(ph, has) {
     case 'die': case 'opt': case 'info': case 'go': return has(ph.by);
     case 'pick': return has(ph.by) && list(ph.from, MAX_PLAYERS, has) && ph.from.length > 0 && unique(ph.from)
       && isInt(ph.max, 1, ph.from.length) && isInt(ph.min, 0, ph.max) && (ph.sg === undefined || (ph.sg === 'b' && ph.c === 52));
-    case 'drink': return map(ph.d, n => isInt(n, 1, 99)) && Object.keys(ph.d).length > 0 && map(ph.ok, n => n === 1 || n === 2)
+    case 'drink': return map(ph.d, n => isInt(n, 1, 99)) && Object.keys(ph.d).length > 0 && map(ph.ok, n => n === 1)
       && Object.keys(ph.ok).every(id => ph.d[id]) && (ph.sel === undefined || isId(ph.sel));
     case 'ask': return map(ph.r, n => n === 0 || n === 1 || (n === 3 && (ph.c === 26 || ph.c === 27)));
     case 'all': return map(ph.r, n => isInt(n, 1, 6));
