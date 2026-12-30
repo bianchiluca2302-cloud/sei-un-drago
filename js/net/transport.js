@@ -116,6 +116,9 @@ export class Transport {
     }
   }
 
+  /** Il telefono dice di essere senza rete: inutile aspettare che i collegamenti muoiano da soli. */
+  lost() { for (const l of this.links) if (l.c || l.up) this.drop(l); }
+
   send(ch, bytes, { retain = false } = {}) {
     const p = this.pack(bytes);
     let n = 0;

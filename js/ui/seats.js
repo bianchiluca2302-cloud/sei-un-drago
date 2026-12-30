@@ -1,0 +1,42 @@
+// I posti si decidono toccando i telefoni a giro: ogni tocco e' un posto, in senso orario.
+import { html, Btn, Icon, Pawn, Name, Big, Sheet, useState, useEffect, useRef, cx, pawnColor, pawnInk } from './kit.js';
+import { managerOf, seatOrder, seatsDone, playerOf } from '../engine/engine.js';
+import { play, buzz } from '../app/sound.js';
+
+/** Tavolo rotondo visto dall'alto. Il proprio posto sta in basso, quindi chi e' a sinistra si vede a sinistra. */
+export function Table({ S, order, me, size = 300, total = S.players.length, last }) {
+  const n = Math.max(total, 2); const mine = Math.max(0, order.indexOf(me)); const r = size / 2; const d = Math.min(74, size * 0.98 * Math.PI / n * 0.62);
+  return html`<div class="table" style=${{ width: size + 'px', height: size + 'px' }}><div class="wood"></div>
+    ${Array.from({ length: n }, (_, k) => {
+      const a = Math.PI / 2 + (k - mine) * Math.PI * 2 / n; const R = r - d * 0.42; const p = order[k] && playerOf(S, order[k]);
+      return html`<div key=${k} class=${cx('seat', p && 'full', p && p.id === me && 'me', p && p.id === last && 'last')} style=${{ width: d + 'px', left: r + Math.cos(a) * R + 'px', top: r + Math.sin(a) * R + 'px', '--pc': pawnColor(p?.pawn) }}>${p ? html`<${Pawn} id=${p.pawn} s=${d * 0.92} /><${Name} t=${p.name} w=${d + 8} s=${13} min=${8} />` : html`<span class="chair">${k + 1}</span>`}</div>`;
+    })}<svg class="spin" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22a28 28 0 1 1-24.2 14" /><path class="tip" d="M43 13l12 9-12 9z" transform="rotate(4 50 22)" /></svg></div>`;
+}
+
+export function Seats({ app, S }) {
+  const { room } = app.ses; const me = room.me.pid; const on = room.online(); const boss = managerOf(S, on); const isBoss = boss === me; const acts = S.seats.acts;
+  const order = seatOrder(S); const tapped = acts.filter(a => !a[1]).map(a => a[0]); const last = playerOf(S, tapped[tapped.length - 1]); const mine = order.indexOf(me); const done = seatsDone(S);
+  const [skip, setSkip] = useState(false); const pending = room.pending('tap'); const count = useRef(tapped.length); const vw = Math.min(innerWidth, 460); const size = Math.min(vw - 56, Math.max(200, innerHeight * 0.36));
+  useEffect(() => { if (tapped.length > count.current) { const own = tapped[tapped.length - 1] === me; play('seat', tapped.length - 1); buzz(own ? [30, 40, 90] : 25); } count.current = tapped.length; }, [tapped.length]);
+  const bossName = playerOf(S, boss)?.name; const skipped = acts.some(a => a[0] === me && a[1]);
+  const canTap = !done && (mine < 0 || skipped) && (tapped.length > 0 || isBoss);
+  const tap = e => { if (e.target.closest?.('[data-stop]')) return; if (!canTap || room.pending('tap')) return; buzz(20); app.act('tap', {}, { step: true }); };
+  if (done) {
+    const n = order.length; const L = playerOf(S, order[(mine + 1) % n]), R = playerOf(S, order[(mine - 1 + n) % n]);
+    return html`<main class="seats ok"><div class="seats-top"><h1>È giusto così?</h1><p>${n === 2 ? html`Siete tu e <b>${L.name}</b>.` : html`Alla tua sinistra <b>${L.name}</b>, alla tua destra <b>${R.name}</b>.`}</p></div>
+      <${Table} S=${S} order=${order} me=${me} size=${size} />
+      ${n > 2 ? html`<div class="lr"><span><${Icon} n="left" s=${22} /><b>${L.name}</b></span><span><b>${R.name}</b><${Icon} n="right" s=${22} /></span></div>` : null}
+      <footer class="bar">${isBoss ? html`<${Btn} big icon="check" off=${room.pending('seatOk')} onTap=${() => app.act('seatOk')}>Tutto giusto, si parte<//><${Btn} tone="cream" onTap=${() => app.act('seatReset')}>Rifacciamo<//>` : html`<p class="wait"><b>${bossName}</b> conferma i posti e si parte.</p>`}</footer></main>`;
+  }
+  const seated = mine >= 0 && !skipped;
+  return html`<main class=${cx('seats', seated && 'seated', canTap && 'live', pending && 'press')} style=${{ '--pc': pawnColor(playerOf(S, me)?.pawn), '--pi': pawnInk(playerOf(S, me)?.pawn) }}>
+    <button type="button" class="tapzone" aria-label=${canTap ? 'Tocca: è il tuo posto' : 'In attesa'} disabled=${!canTap} onPointerDown=${tap} onClick=${tap}></button>
+    <div class="seats-top">${seated ? html`<h1 class="seatno">Posto ${mine + 1}</h1><p>${tapped.length < S.players.length ? 'Ora tocca a chi siede alla tua sinistra, e così via.' : ''}</p>`
+      : !last ? (isBoss ? html`<h1>Comincia tu</h1><p>Tocca lo schermo: sei il posto 1. Poi tocca chi siede alla tua <b>sinistra</b>, e così via in senso orario.</p>` : html`<h1>Comincia ${bossName}</h1><p>Tocca il tuo schermo solo quando ha toccato la persona alla tua <b>destra</b>.</p>`)
+      : html`<p class="over">Ha toccato</p><${Big} t=${last.name} w=${vw - 48} s=${58} /><p class="ask">Sei alla sua sinistra? <b>Tocca!</b></p><small>Tocca quando ha toccato la persona alla tua destra.</small>`}</div>
+    <${Table} S=${S} order=${tapped} me=${me} size=${size} last=${last?.id} />
+    ${canTap ? html`<div class="finger"><${Icon} n="hand" s=${40} /></div>` : null}
+    ${isBoss ? html`<footer class="bar seat-tools" data-stop><button type="button" disabled=${!acts.length} onClick=${() => { play('back'); app.act('seatUndo'); }}><${Icon} n="undo" s=${22} />Annulla ultimo</button><button type="button" disabled=${!acts.length} onClick=${() => { play('back'); app.act('seatReset'); }}><${Icon} n="restart" s=${22} />Ricomincia</button><button type="button" onClick=${() => { play('tap'); setSkip(true); }}><${Icon} n="sleep" s=${22} />Salta</button></footer>` : html`<footer class="bar"><p class="wait">${S.players.length - acts.length === 1 ? 'Manca una persona.' : `Mancano ${S.players.length - acts.length} persone.`}</p></footer>`}
+    ${skip && html`<${Sheet} title="Chi non può toccare?" icon="sleep" onClose=${() => setSkip(false)}><p>Va in fondo al giro. Se torna in tempo può ancora toccare.</p><div class="rows">${S.players.filter(p => !acts.some(a => a[0] === p.id)).map(p => html`<button type="button" key=${p.id} class="row" onClick=${() => { app.act('seatSkip', { p: p.id }); setSkip(false); }}><${Pawn} id=${p.pawn} s=${42} /><b>${p.name}</b><small>${on.has(p.id) ? 'c’è' : 'assente'}</small></button>`)}</div><${Btn} tone="cream" onTap=${() => { setSkip(false); app.act('lobby'); }}>Torna alla lobby<//><//>`}
+  </main>`;
+}

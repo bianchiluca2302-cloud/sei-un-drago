@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Sei un drago</title>
+<meta name="description" content="Il gioco da tavolo e da bicchiere: ognuno dal suo telefono, tutti allo stesso tavolo.">
+<meta property="og:title" content="Sei un drago">
+<meta property="og:description" content="Siediti al tavolo: si gioca dal telefono, ognuno col suo.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#24123f">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="assets/icona-192.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icona-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<!--versione-->
+<link rel="stylesheet" href="css/fonts.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=2">
+<script type="importmap">
+{ "imports": {
+  "./js/app/director.js": "./js/app/director.js?v=2",
+  "./js/app/disk.js": "./js/app/disk.js?v=2",
+  "./js/app/session.js": "./js/app/session.js?v=2",
+  "./js/app/sound.js": "./js/app/sound.js?v=2",
+  "./js/engine/board.js": "./js/engine/board.js?v=2",
+  "./js/engine/engine.js": "./js/engine/engine.js?v=2",
+  "./js/engine/names.js": "./js/engine/names.js?v=2",
+  "./js/engine/validate.js": "./js/engine/validate.js?v=2",
+  "./js/gfx/confetti.js": "./js/gfx/confetti.js?v=2",
+  "./js/gfx/flat.js": "./js/gfx/flat.js?v=2",
+  "./js/gfx/icons.js": "./js/gfx/icons.js?v=2",
+  "./js/gfx/look.js": "./js/gfx/look.js?v=2",
+  "./js/gfx/pawn-info.js": "./js/gfx/pawn-info.js?v=2",
+  "./js/gfx/pawns.js": "./js/gfx/pawns.js?v=2",
+  "./js/gfx/shapes.js": "./js/gfx/shapes.js?v=2",
+  "./js/gfx/slots.js": "./js/gfx/slots.js?v=2",
+  "./js/gfx/tiles.js": "./js/gfx/tiles.js?v=2",
+  "./js/main.js": "./js/main.js?v=2",
+  "./js/net/crypto.js": "./js/net/crypto.js?v=2",
+  "./js/net/room.js": "./js/net/room.js?v=2",
+  "./js/net/transport.js": "./js/net/transport.js?v=2",
+  "./js/ui/game.js": "./js/ui/game.js?v=2",
+  "./js/ui/home.js": "./js/ui/home.js?v=2",
+  "./js/ui/kit.js": "./js/ui/kit.js?v=2",
+  "./js/ui/lobby.js": "./js/ui/lobby.js?v=2",
+  "./js/ui/seats.js": "./js/ui/seats.js?v=2",
+  "./js/ui/sheets.js": "./js/ui/sheets.js?v=2",
+  "./js/ui/texts.js": "./js/ui/texts.js?v=2",
+  "./js/version.js": "./js/version.js?v=2",
+  "./vendor/htm-preact-3.1.1.js": "./vendor/htm-preact-3.1.1.js?v=2",
+  "./vendor/mqtt-5.18.1.js": "./vendor/mqtt-5.18.1.js?v=2",
+  "./vendor/qrcode-2.0.4.js": "./vendor/qrcode-2.0.4.js?v=2",
+  "./vendor/three-0.170.0.min.js": "./vendor/three-0.170.0.min.js?v=2"
+} }
+</script>
+<link rel="modulepreload" href="js/main.js?v=2">
+<script type="module" src="js/main.js?v=2"></script>
+<!--/versione-->
+</head>
+<body>
+<div id="stage" aria-hidden="true"></div>
+<div id="app"><div class="boot"><b>Sei un drago</b></div></div>
+<noscript><p class="boot">Per giocare serve JavaScript: attivalo nelle impostazioni del browser.</p></noscript>
+<script>
+// Browser che non conoscono i moduli o errori di caricamento: meglio dirlo che lasciare lo schermo vuoto.
+setTimeout(function () { if (!window.sud) document.querySelector('.boot') && (document.querySelector('.boot').innerHTML = '<b>Sei un drago</b><span>Il gioco non si è caricato. Controlla la rete e <a href="">riprova</a>, oppure apri il link con Safari o Chrome aggiornati.</span>'); }, 12000);
+</script>
+</body>
+</html>
