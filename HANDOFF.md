@@ -13,6 +13,12 @@ Chrome su Windows, due telefoni emulati e broker MQTT simulato solo per i test l
 
 Con i broker pubblici le prove di tocco, partita e il primo caso di resistenza si fermano prima della lobby con ERR_NAME_NOT_RESOLVED. Mancano ancora i collaudi completi in rete. Non unire né pubblicare la richiesta sulla sola base della simulazione.
 
+### Risultati in Chrome su Windows con rete simulata
+
+La suite resistenza 2D ha superato 8 prove su 11 al primo giro. Le tre rimanenti sono passate singolarmente dopo aver atteso la sincronizzazione del punteggio, simulato anche la chiusura dei collegamenti offline e atteso la stabilità dei pulsanti nella prova con due schede. Non è stata rieseguita l’intera serie dopo le modifiche.
+
+Il simulatore locale intercetta i WebSocket MQTT solo nei test e non fa parte del gioco. Non sostituisce la partita completa e la resistenza con i broker pubblici, bloccate dalla risoluzione DNS locale. GitHub Pages originale ancora 404 al controllo. Mancano il fork con Pages, i collaudi online e la prova con telefoni fisici. Nessuna nuova versione pubblicata.
+
 ## Note precedenti
 
 Aggiornato il 30 dicembre 2026, ore 20:50 circa.
