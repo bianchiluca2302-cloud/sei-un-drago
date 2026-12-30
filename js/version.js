@@ -1,4 +1,4 @@
 // Scritto da tools/release.mjs: numero crescente, uguale per tutti i file della stessa pubblicazione.
-export const BUILD = 2;
+export const BUILD = 3;
 /** Indirizzo di un'immagine, legato alla versione cosi' la cache non mescola file vecchi e nuovi. */
 export const asset = path => `${path}?v=${BUILD}`;

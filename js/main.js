@@ -149,7 +149,7 @@ class App {
   async fallback(opt) { try { this.view.dispose(); } catch { /* ok */ } stage.textContent = ''; const m = await import('./gfx/flat.js'); this.view = await m.createFlat(stage, opt); this.useView(); }
   useView() { this.making = false; this.view.show(!!this.staged); this.measure(); if (this.dir) { this.dir.view = this.view; if (this.dir.S) this.dir.jump(this.dir.S); } this.view.overview(this.wide); stage.classList.add('ready'); this.draw(); }
   /** La parte di tabellone in vista sta tra la striscia dei giocatori e la carta: la camera inquadra quella. */
-  measure() { requestAnimationFrame(() => { const t = document.querySelector('.strip')?.getBoundingClientRect().bottom || 120; this.view?.insets(t, Math.min(innerHeight * 0.56, Math.max(104, this.low || 0) + 14)); }); }
+  measure() { requestAnimationFrame(() => { const t = document.querySelector('.top')?.getBoundingClientRect().bottom || 120; this.view?.insets(t, Math.min(innerHeight * 0.56, Math.max(104, this.low || 0) + 14)); }); }
   inset(h) { if (Math.abs(h - (this.low || 0)) > 8) { this.low = h; this.measure(); } }
 }
 

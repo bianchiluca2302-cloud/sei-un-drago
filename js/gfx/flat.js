@@ -9,7 +9,9 @@ const T = 96;
 const FACES = [[1, 0, 0], [6, 180, 0], [3, 0, -90], [4, 0, 90], [2, -90, 0], [5, 90, 0]]; // numero, giro x, giro y che lo porta davanti
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const el = (t, c, p) => { const e = document.createElement(t); if (c) e.className = c; p?.append(e); return e; };
-const at = i => ({ x: (PATH[i].x + 0.5) * T, y: (ROWS - 1 - PATH[i].y + 0.5) * T });
+const at = i => { const p = PATH[Math.max(0, Math.min(PATH.length - 1, i | 0))]; return { x: (p.x + 0.5) * T, y: (ROWS - 1 - p.y + 0.5) * T }; };
+/** Tiene l'inquadratura sul tabellone: niente mezzo schermo vuoto quando la pedina e' in un angolo. */
+const keep = (c, view, size) => { const m = T * 0.3; return view >= size + m * 2 ? size / 2 : Math.max(view / 2 - m, Math.min(size - view / 2 + m, c)); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export async function createFlat(host, { onCell, calm = false }) {
@@ -26,7 +28,7 @@ export async function createFlat(host, { onCell, calm = false }) {
   const look = (ms = 420) => {
     const w = root.clientWidth, h = root.clientHeight; if (!w) return; const midH = h - top - bottom; let k, cx, cy;
     const p = pawns.get(who);
-    if (wide || !p) { k = Math.min(w / (COLS * T + 24), midH / (ROWS * T + 24)); cx = COLS * T / 2; cy = ROWS * T / 2; } else { k = w / (4.3 * T); cx = p.x; cy = p.y; }
+    if (wide || !p) { k = Math.min(w / (COLS * T + 24), midH / (ROWS * T + 24)); cx = COLS * T / 2; cy = ROWS * T / 2; } else { k = w / (4.3 * T); cx = keep(p.x, w / k, COLS * T); cy = keep(p.y, midH / k, ROWS * T); }
     world.style.transition = calm ? 'none' : `transform ${ms}ms cubic-bezier(.3,.7,.3,1)`; world.style.transform = `translate(${w / 2 - cx * k}px, ${top + midH / 2 - cy * k}px) scale(${k})`;
   };
   const move = async (id, X, Y, s, ms, high) => {

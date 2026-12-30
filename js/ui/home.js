@@ -76,7 +76,7 @@ export function Gate({ app, S }) {
     ${!full && playing && html`<h3>Tra chi siedi?</h3><div class="gaps">${S.players.map(p => { const l = playerOf(S, leftOf(S, p.id)); return html`<button type="button" key=${p.id} class=${cx('gap', after === p.id && 'on')} aria-pressed=${after === p.id} onClick=${() => { setAfter(p.id); setErr(null); }}>
       <span class="gap-p"><${Pawn} id=${l.pawn} s=${40} /><${Name} t=${l.name} w=${96} /><small>alla tua sinistra</small></span><i class="you">tu</i><span class="gap-p"><${Pawn} id=${p.pawn} s=${40} /><${Name} t=${p.name} w=${96} /><small>alla tua destra</small></span></button>`; })}</div>`}
     ${!full && html`<${Btn} big icon="flag" off=${busy} onTap=${go}>${busy ? 'Un attimo…' : 'Siediti'}<//>`}
-    ${away.length ? html`<div class="away"><h3>Eri già al tavolo?</h3><p>Se hai cambiato telefono o browser, tocca il tuo nome.</p>
+    ${away.length ? html`<div class="comeback"><h3>Eri già al tavolo?</h3><p>Se hai cambiato telefono o browser, tocca il tuo nome.</p>
       ${away.map(p => html`<button type="button" key=${p.id} class=${cx('row', back === p.id && 'on')} disabled=${busy} onClick=${() => { setBack(p.id); app.askSeat(p.id); }}><${Pawn} id=${p.pawn} s=${40} /><b>${p.name}</b><small>${playing ? `casella ${p.pos}` : 'assente'}</small></button>`)}</div>` : null}
     <button type="button" class="link" onClick=${() => app.goHome()}>Torna all’inizio</button>
   </section></main>`;

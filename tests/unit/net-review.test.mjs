@@ -4,7 +4,7 @@ import { World, assert } from './net-sim.mjs';
 import { plausibleTerm } from '../../js/net/room.js';
 import { Codec, deriveRoom, randomCode, rid } from '../../js/net/crypto.js';
 import { CODE_CHARS, CODE_LEN, isCode } from '../../js/engine/validate.js';
-import { managerOf } from '../../js/engine/engine.js';
+import { managerOf, tick } from '../../js/engine/engine.js';
 
 let w;
 before(() => mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1.8e12 }));
@@ -113,4 +113,24 @@ test('rivincita, ritorno in lobby e rientro dopo ore: stessa stanza, stessa data
   for (let k = 0; k < 6; k++) { mock.timers.setTime(Date.now() + 3600e3); await w.run(3000); } // sei ore: i telefoni dormono e si risvegliano
   await w.until(() => w.hosts().length === 1 && w.phones.slice(0, 2).every(p => p.S.rev === w.phones[0].S.rev), 30000, 'ripresa'); assert.equal(away.disk.S.rev, saved.rev); away.open();
   await w.until(() => w.same() && away.S.rev !== saved.rev, 20000, 'rientro dopo ore'); assert.equal(away.S.born, born); assert.ok(away.room.member);
+});
+
+test('orologio dell\'arbitro corretto all\'indietro o campione anomalo: ci si riallinea in pochi secondi', async () => {
+  w = new World(50, 3); await w.setup(); for (const p of w.phones) p.auto = false; await w.run(3000); const host = w.hosts()[0].room, guest = w.phones.find(p => !p.room.isHost).room;
+  const seal = guest.codec; const shift = ms => { for (const m of ['heartbeat', 'publish']) host[m] = function (...a) { const real = Date.now; Date.now = () => real() + ms; try { return Object.getPrototypeOf(host)[m].apply(this, a); } finally { Date.now = real; } }; }; void seal;
+  shift(-40 * 60000); host.lastHb = 0; host.lastPub = 0; await w.run(6000); assert.ok(Math.abs(guest.offset + 40 * 60000) < 1500, 'indietro di quaranta minuti: ' + guest.offset);
+  guest.handle('s', live({ ...copy(guest.S), rev: guest.S.rev + 1 }, Date.now() + 11 * 3600e3, host.me.sid), {}); host.S.rev += 2; assert.ok(guest.offset > 10 * 3600e3, 'campione anomalo preso'); await w.run(6000); assert.ok(Math.abs(guest.offset + 40 * 60000) < 1500, 'riallineato: ' + guest.offset);
+});
+
+test('pausa di due minuti con l\'orologio spostato indietro: riparte da due minuti', () => {
+  const now = 1.8e12; const s = { phase: 'play', ph: { k: 'pause', c: 65, a: 'x', until: now + 3600e3 }, claims: [{ at: now + 3600e3 }], players: [], fx: [] };
+  const r = tick(s, { now }); assert.ok(r.changed); assert.equal(r.state.ph.until, now + 120000); assert.equal(r.state.claims.length, 0);
+});
+
+test('chi arriva trova prima i resti di un\'altra stanza: passa a quella dell\'arbitro presente', async () => {
+  w = new World(51, 3); const [a, b, late] = w.phones; late.auto = false; a.open({ create: true }); await w.run(1200); b.open(); await w.until(() => a.S.players.length === 2 && w.same(), 20000, 'due al tavolo');
+  const ghost = copy(a.S); ghost.born -= 5 * 3600e3; ghost.term = 16 * 900; ghost.rev = 40; ghost.players = [{ ...ghost.players[0], id: rid('p'), name: 'Vecchio' }]; ghost.host = ghost.owner = ghost.players[0].id; ghost.acks = {};
+  late.auto = true; late.open(); late.room.handle('s', { t: 'st', i: rid('s'), n: Date.now() - 5 * 3600e3, h: 1, s: copy(ghost) }, { retained: true }); assert.equal(late.S.players[0].name, 'Vecchio');
+  const t0 = w.t; await w.until(() => a.S.players.length === 3 && w.same(), 6000, 'seduto al tavolo giusto'); assert.ok(w.t - t0 < 5000); assert.equal(late.S.born, a.S.born); assert.ok(!late.events.includes('notfound')); assert.equal(w.hosts().length, 1);
+  late.room.handle('s', live(copy(ghost), Date.now()), {}); assert.equal(late.S.born, a.S.born, 'chi e\' seduto non si sposta');
 });

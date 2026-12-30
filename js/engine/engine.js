@@ -804,11 +804,14 @@ export function tick(state, env = {}) {
 function tickRaw(state, e) {
   const { now, online } = e;
   const pauseOver = state.phase === 'play' && state.ph && state.ph.k === 'pause' && now >= state.ph.until;
-  const gone = x => now - x.at >= CLAIM_MS || (online && online.has(x.target));
+  // Orologio dell'arbitro corretto all'indietro: la pausa riparte da due minuti, non dura un'eternita'.
+  const adrift = state.phase === 'play' && state.ph && state.ph.k === 'pause' && state.ph.until - now > PAUSE_MS + 1000;
+  const gone = x => now - x.at >= CLAIM_MS || x.at - now > CLAIM_MS || (online && online.has(x.target));
   const stale = state.claims.some(gone);
-  if (!pauseOver && !stale) return { state, changed: false };
+  if (!pauseOver && !stale && !adrift) return { state, changed: false };
   const g = new Game(clone(state), e);
   if (stale) g.s.claims = g.s.claims.filter(x => !gone(x));
+  if (adrift) g.s.ph.until = now + PAUSE_MS;
   if (pauseOver) { g.s.ph = null; g.run(); }
   g.s.upd = now;
   return { state: g.s, changed: true };

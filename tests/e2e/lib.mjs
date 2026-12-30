@@ -77,7 +77,16 @@ export class Phone {
   }
   async go(hash = '') { await this.page.goto(this.table.url + this.table.query + hash); }
   async see(sel, ms = 12000) { await this.page.waitForSelector(sel, { timeout: ms }).catch(async e => { throw new Error(`${this.name} non vede "${sel}"\n${await this.table.dump()}\n${e.message.split('\n')[0]}`); }); }
-  async tap(sel, ms = 8000) { await this.page.locator(sel).first().tap({ timeout: ms }).catch(async e => { throw new Error(`${this.name} non riesce a toccare "${sel}"\n${await this.table.dump()}\n${e.message.split('\n').slice(0, 6).join('\n')}`); }); }
+  /** Un dito vero: tocca il centro dell'elemento, e solo se in quel punto non c'e' sopra altro. */
+  async press(loc, ms = 8000) {
+    const end = Date.now() + ms; let why = 'non trovato'; const l = loc.first();
+    while (Date.now() < end) {
+      const at = await l.evaluate(e => { if (e.disabled) return 'disattivato'; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); if (r.width < 2) return 'nascosto'; const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return top && (e.contains(top) || top.contains(e) && top.closest('button,label,input,a') === e.closest('button,label,input,a')) ? [x, y] : 'coperto da ' + (top?.className || top?.tagName); }, null, { timeout: Math.max(50, end - Date.now()) }).catch(e => e.message.split('\n')[0]);
+      if (Array.isArray(at)) { await this.page.touchscreen.tap(at[0], at[1]); return; } why = at; await wait(60);
+    }
+    throw new Error(why);
+  }
+  async tap(sel, ms = 8000) { await this.press(this.page.locator(sel), ms).catch(async e => { throw new Error(`${this.name} non riesce a toccare "${sel}": ${e.message}\n${await this.table.dump()}`); }); }
   async call(n) { await this.page.fill('input[name=soprannome]', n); }
   async S() { return this.page.evaluate(() => window.sud.ses?.room.S); }
   get pid() { return this.page.evaluate(() => window.sud.ses?.pid); }
@@ -92,14 +101,14 @@ export class Phone {
       if (on('.alert:not(.sleep) .al-act .btn')) return 'alert'; if (document.querySelector('dialog[open]')) return 'dialog'; if (on('.picker .choice')) return 'pick:' + (window.sud.dir.V.ph?.min || 1) + ':' + document.querySelectorAll('.choice').length;
       if (on('.ask .pair .btn')) return 'ask'; if (on('.card .btn:not(:disabled)')) return 'card'; if (on('.throw .btn')) return 'roll'; return null;
     }).catch(() => null);
-    if (!what) return; const t = { timeout: 1500 }; const R = Math.random;
+    if (!what) return; const t = 1500; const R = Math.random;
     try {
-      if (what === 'alert') { await p.locator('.alert .al-act .btn').nth(await p.locator('.alert.kiss').count() && R() < 0.5 ? 1 : 0).tap(t); }
-      else if (what === 'dialog') await p.locator('dialog[open] .x, dialog[open] .btn').first().tap(t);
-      else if (what.startsWith('pick')) { const [, n, all] = what.split(':').map(Number); const from = Math.floor(R() * all); for (let k = 0; k < n; k++) await p.locator('.choice').nth((from + k) % all).tap(t); await p.locator('.picker .btn').first().tap(t); }
-      else if (what === 'ask') await p.locator('.ask .pair .btn').nth(R() < 0.5 ? 0 : 1).tap(t);
-      else if (what === 'card') { const b = p.locator('.card .btn:not(:disabled)'); await b.nth(Math.floor(R() * Math.min(2, await b.count()))).tap(t); }
-      else { await p.locator('.throw .btn').tap(t); if (R() < 0.3) await p.locator('.throw .btn').tap({ timeout: 200, force: true }).catch(() => {}); } // dita nervose
+      if (what === 'alert') { await this.press(p.locator('.alert .al-act .btn').nth(await p.locator('.alert.kiss').count() && R() < 0.5 ? 1 : 0), t); }
+      else if (what === 'dialog') await this.press(p.locator('dialog[open] .x, dialog[open] .btn'), t);
+      else if (what.startsWith('pick')) { const [, n, all] = what.split(':').map(Number); const from = Math.floor(R() * all); for (let k = 0; k < n; k++) await this.press(p.locator('.choice').nth((from + k) % all), t); await this.press(p.locator('.picker .btn'), t); }
+      else if (what === 'ask') await this.press(p.locator('.ask .pair .btn').nth(R() < 0.5 ? 0 : 1), t);
+      else if (what === 'card') { const b = p.locator('.card .btn:not(:disabled)'); await this.press(b.nth(Math.floor(R() * Math.min(2, await b.count()))), t); }
+      else { await this.press(p.locator('.throw .btn'), t); if (R() < 0.3) await this.press(p.locator('.throw .btn'), 60).catch(() => {}); } // dita nervose
     } catch { /* la schermata e' cambiata mentre si toccava */ }
   }
   /** Gioca da solo finche' non si spegne. */

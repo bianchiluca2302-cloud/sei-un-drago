@@ -126,7 +126,7 @@ export class Room {
   heartbeat(extra) {
     if (!this.active || this.closed) return;
     this.lastHb = Date.now();
-    this.send('m', { ...this.base('hb'), h: this.isHost ? 1 : 0, w: this.visible ? 1 : 0, ...extra });
+    this.send('m', { ...this.base('hb'), h: this.isHost ? 1 : 0, w: this.visible ? 1 : 0, o: this.S ? this.S.born : 0, ...(this.isHost ? { n: this.lastHb } : null), ...extra });
   }
   hello() { this.heartbeat({ q: 1 }); }
 
@@ -238,7 +238,11 @@ export class Room {
     if (ch === 's' && m.t === 'st') {
       if (!validState(m.s) || m.s.code !== this.code) return;
       // La data di nascita non cambia mai, nemmeno con la rivincita: quella del messaggio vale solo la prima volta.
-      if (this.S && m.s.born !== this.S.born) return;
+      // Fa eccezione chi non e' ancora al tavolo: se aveva trovato i resti di un'altra stanza, segue l'arbitro dal vivo.
+      if (this.S && m.s.born !== this.S.born) {
+        if (this.member || info.retained || !m.h) return;
+        this.leftover();
+      }
       if (!plausibleTerm(m.s.term, m.s.born, Date.now(), this.S ? this.S.term : -1)) return;
       if (!info.retained) this.sawLive = true;
       const live = !info.retained && m.h && Number.isFinite(m.n) && Math.abs(m.n - Date.now()) < 864e5;
@@ -270,8 +274,10 @@ export class Room {
     Object.assign(p, { p: m.p, c: m.c, last: now, bye: false, v: sane ? [m.v[0], m.v[1]] : [-1, -1], h: sane && m.h ? 1 : 0 });
     p.hiddenAt = m.w ? 0 : (p.hiddenAt || now);
     if (sane) this.maxTerm = Math.max(this.maxTerm, m.v[0]);
+    // I battiti sono numerati, quindi non si ripetono: ognuno riallinea l'orologio, anche se quello dell'arbitro e' tornato indietro.
+    if (!this.isHost && p.h && this.S && m.v[0] === this.S.term && Number.isFinite(m.n) && Math.abs(m.n - now) < 864e5) { this.offset = m.n - now; this.clock = { term: this.S.term, n: m.n }; }
     if (Number.isSafeInteger(m.a) && m.a > this.build) this.tellNewer({ build: m.a });
-    if (m.q || fresh) { p.askedAt = now; if (this.isHost && vCmp(p.v, ver(this.S)) < 0) this.publishSoon(); if (fresh) this.lastHb = Math.min(this.lastHb, now - HB_MS + 150); }
+    if (m.q || fresh) { p.askedAt = now; if (this.isHost && (vCmp(p.v, ver(this.S)) < 0 || (m.o && m.o !== this.S.born))) this.publishSoon(); if (fresh) this.lastHb = Math.min(this.lastHb, now - HB_MS + 150); }
     this.emitPresence();
   }
 
@@ -304,6 +310,12 @@ export class Room {
     if (old && playerOf(old, this.me.pid) && !playerOf(s, this.me.pid) && s.gone.includes(this.me.pid)) { this.on('removed'); return; }
     this.on('state', { old, retained: !!info.retained });
     this.emitPresence();
+  }
+
+  /** Dimentica lo stato di una stanza che non e' quella dell'arbitro presente. */
+  leftover() {
+    this.S = null; this.role = 'guest'; clearTimeout(this.pubTimer); this.pubTimer = null;
+    this.maxTerm = 0; this.clock = null; this.offset = 0; this.lostSince = 0; this.recent = [];
   }
 
   /** Orologio dell'arbitro: solo dai suoi messaggi dal vivo, e mai all'indietro nello stesso incarico. */
