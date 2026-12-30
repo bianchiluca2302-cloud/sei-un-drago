@@ -24,7 +24,9 @@ export class Table {
   async phone(name, { size, calm = false, ...ctx } = {}) {
     const [width, height] = size || SIZES[this.phones.length % SIZES.length];
     const c = await this.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'it-IT', reducedMotion: calm ? 'reduce' : 'no-preference', ...ctx });
-    await c.addInitScript(watchDie); const p = new Phone(this, name, c); await p.tab(); this.phones.push(p); return p;
+    await c.addInitScript(watchDie);
+    if (process.env.SUD_MOCK_MQTT === '1') await (await import('./mock-mqtt.mjs')).broker(c);
+    const p = new Phone(this, name, c); await p.tab(); this.phones.push(p); return p;
   }
   async until(what, fn, ms = 30000) {
     const end = Date.now() + ms; let last;

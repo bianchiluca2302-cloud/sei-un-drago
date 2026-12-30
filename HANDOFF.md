@@ -1,5 +1,16 @@
 # HANDOFF: Sei un drago
 
+## Ripetere la prova con MQTT simulato
+
+In PowerShell, dalla radice del progetto, con le dipendenze installate e Chrome disponibile, eseguire il blocco seguente.
+
+```powershell
+$env:SUD_MOCK_MQTT = '1'
+try { node tests/e2e/mondo.mjs "errore durante" } finally { Remove-Item Env:SUD_MOCK_MQTT }
+```
+
+Prova superata in Chrome su Windows. Il simulatore è disattivato per impostazione predefinita. Il multiplayer su rete reale resta da verificare. Il fork giusencas3/sei-un-drago esiste ora e ha un ramo gh-pages.
+
 ## Aggiornamento sul ramo fix/recupero-3d
 
 Aggiunto il recupero in caso di errore durante il disegno 3D e una prova in tests/e2e/mondo.mjs. Verificati separatamente quattro casi del ciclo di rendering. Non è confermata la risoluzione di getUniforms in una partita reale.
