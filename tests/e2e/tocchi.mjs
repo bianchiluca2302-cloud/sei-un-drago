@@ -24,7 +24,7 @@ try {
         await phone.page.touchscreen.tap(x, y);
         await phone.see('dialog[open]', 3000);
         check(await phone.page.evaluate(() => window.sud.sheet?.i) === i, 'casella ' + i);
-        await phone.tap('dialog[open] .x');
+        await phone.page.locator('dialog[open] .x').tap({ timeout: 5000 });
         await phone.page.waitForFunction(() => !document.querySelector('dialog[open]'));
       }
     }

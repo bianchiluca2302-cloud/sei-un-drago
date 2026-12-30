@@ -22,7 +22,7 @@ const TESTS = {
     const t = await game(); await aim(t, 12); const a = await turn(t); await a.tap('.throw .btn'); await phase(a, 'pick'); const others = t.phones.filter(p => p !== a); const target = others[1];
     for (const p of others) await p.see(`text=${a.name} sta scegliendo`); await a.tap(`[data-pick="${target.id}"]`); await a.shot(`${out}/scelta.png`); await a.tap('.picker .btn'); await target.see('.alert .al-big'); check((await target.page.innerText('.al-big b')) === '×2', 'avviso per due'); check((await target.page.innerText('.al-why')).includes(a.name), 'dice chi ha scelto'); await target.shot(`${out}/avviso.png`);
     for (const p of t.phones) if (p !== target) { await p.see('.drinkers'); check(!(await p.page.locator('.alert').count()), `${p.name} non deve vedere l'avviso`); check((await p.page.innerText('.drinkers')).includes(target.name), `${p.name} vede chi beve`); } await others[0].shot(`${out}/penitenza-altri.png`);
-    await target.tap('.alert .btn'); await t.until('turno dopo', async () => (await a.S()).ph.k === 'roll'); check((await target.S()).players.find(q => q.id === target.id).sips === 2, 'due sorsi contati'); return t;
+    await target.tap('.alert .btn'); await t.until('turno dopo', async () => (await a.S()).ph.k === 'roll'); await t.until('due sorsi contati sul telefono scelto', async () => (await target.S()).players.find(q => q.id === target.id).sips === 2, 5000); return t;
   },
   async 'ricarica dell’ospite e dell’host durante lancio, movimento, scelta e avviso'() {
     const t = await game();

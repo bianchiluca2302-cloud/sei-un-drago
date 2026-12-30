@@ -7,6 +7,12 @@
 - Ripetuti i test Node con 114 successi su 114. Per i test Chrome è disponibile Playwright Core 1.62.1 locale (il progetto indica 1.66.1). Non considerare il collaudo completo senza i risultati di tocchi, partita e resistenza.
 - La richiesta #2 resta separata e richiede anche mondo.mjs. Nessuna prova fisica eseguita.
 
+### Esito delle prove locali
+
+Chrome su Windows, due telefoni emulati e broker MQTT simulato solo per i test locali. Superata la prova delle caselle con entrambe le inquadrature dopo aver atteso la stabilità del pulsante di chiusura. Superata anche la prova dell'avviso sul telefono giusto, attendendo che il conteggio arrivi al destinatario.
+
+Con i broker pubblici le prove di tocco, partita e il primo caso di resistenza si fermano prima della lobby con ERR_NAME_NOT_RESOLVED. Mancano ancora i collaudi completi in rete. Non unire né pubblicare la richiesta sulla sola base della simulazione.
+
 ## Note precedenti
 
 Aggiornato il 30 dicembre 2026, ore 20:50 circa.
