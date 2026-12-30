@@ -47,6 +47,7 @@ Prove della versione 4:
 - Il blocco: dalle 19:57 ogni lavoro resta `queued` senza macchina assegnata. Provati ubuntu-latest, ubuntu-24.04-arm, macos-latest e windows-latest. githubstatus.com segna tutto regolare. Causa sconosciuta: può essere dell'account o di GitHub.
 - In coda sulla versione 4: 52825532804 e 52825537914.
 - La modalità classica di Pages (pubblica dal ramo) è stata provata prima: ferma in coda allo stesso modo, per 15 e 21 minuti.
+- **Strada da provare per prima se è ancora bloccato:** fork sull'account di chi continua, con il suo consenso; nel fork abilitare i workflow dalla scheda Actions, scegliere Settings > Pages > Source: GitHub Actions e avviare `pubblica.yml`. Il gioco usa percorsi relativi, quindi funziona anche a quell'indirizzo. Non ancora provata: serve anche a capire se il blocco riguarda l'account originale.
 - Cambiare le impostazioni del repo spetta al proprietario. Un collaboratore può avviare il workflow oppure pubblicare da un suo fork.
 - Link temporaneo con Cloudflare (`cloudflared tunnel --url`): Luca l'ha autorizzato dal suo PC, ma cinque tentativi hanno dato nomi trycloudflare.com inesistenti nel DNS.
 - L'indirizzo IP in rete locale non va bene: la cifratura del browser richiede https.
