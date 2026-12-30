@@ -24,7 +24,7 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -we
 :focus-visible { outline: 3px solid #2fa8ff; outline-offset: 2px; }
 .ico { display: block; flex: none; } .i-m { fill: currentColor; } .i-l { fill: currentColor; opacity: .45; } .i-k { fill: var(--cut, #fff); }
 
-#app { position: fixed; inset: 0; height: 100dvh; } #app > main { position: absolute; inset: 0; margin: 0 auto; }
+#app { position: fixed; inset: 0; height: 100dvh; pointer-events: none; } :where(#app > *) { pointer-events: auto; } #app > main { position: absolute; inset: 0; margin: 0 auto; }
 #stage { position: fixed; inset: 0; height: 100dvh; visibility: hidden; background: #6b3a5e; } #stage.on { visibility: visible; } #stage canvas { display: block; touch-action: manipulation; }
 .boot { position: absolute; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; color: #fff; font: 900 26px var(--wide); padding: 24px; } .boot span { font: 800 16px/1.4 var(--body); } .boot a { color: var(--yellow); }
 .scroll { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

@@ -63,7 +63,7 @@ export class Director {
     const { view } = this;
     switch (f.k) {
       case 'turn': view?.turn(f.p); if (f.p === this.me) { play('turn'); buzz([60, 60, 60]); } return this.sleep(260);
-      case 'die': return view ? view.roll(f.v, f.p) : this.sleep(900);
+      case 'die': { const rest = () => { this.rest = f.i; this.onChange(); }; if (view) return view.roll(f.v, f.p, rest); rest(); return this.sleep(900); }
       case 'walk': return view ? view.walk(f.p, f.f, f.t) : this.sleep(300);
       case 'fly': return view ? view.fly(f.p, f.f, f.t) : this.sleep(300);
       case 'note':

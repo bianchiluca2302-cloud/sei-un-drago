@@ -10,9 +10,9 @@ import { createDragon } from './dragon.js';
 import { createScenery } from './scenery.js';
 import { play } from '../app/sound.js';
 
-const FLOOR = -0.8, RISE = 0.0085, SIZE = 0.945, FOV = 30, TAN = Math.tan(FOV * Math.PI / 360), DIE = 0.7;
+const FLOOR = -0.8, RISE = 0.0085, SIZE = 0.945, FOV = 30, TAN = Math.tan(FOV * Math.PI / 360), DIE = 0.8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
-const smooth = k => k * k * (3 - 2 * k), sleep = ms => new Promise(r => setTimeout(r, ms));
+const smooth = k => k * k * (3 - 2 * k), sleep = ms => new Promise(r => setTimeout(r, ms)), breathe = () => sleep(0); // si costruisce a pezzi: intanto l'interfaccia risponde
 const cell = i => { const p = PATH[clamp(i | 0, 0, GOAL)]; return { x: p.x - (COLS - 1) / 2, y: Math.max(0, i) * RISE, z: (ROWS - 1) / 2 - p.y }; };
 /** Tiene l'inquadratura sul tabellone: niente mezzo schermo di tavolo quando la pedina e' in un angolo. */
 const keep = (c, half, size) => { const lim = size + 0.4 - half; return lim <= 0 ? 0 : clamp(c, -lim, lim); };
@@ -50,11 +50,11 @@ export async function createWorld(host, { onCell, calm = false, me = null }) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.setClearColor('#7a4022');
   const steps = [2, 1.6, 1.3, 1].filter(v => v <= Math.max(1, devicePixelRatio || 1) + 0.01); if ((devicePixelRatio || 1) < 2 && devicePixelRatio > steps[0]) steps.unshift(devicePixelRatio);
   let gear = 0; renderer.setPixelRatio(steps[0]);
-  const scene = new THREE.Scene(); const { sun } = toyLight(THREE, scene, renderer, { shadow: true });
+  await breathe(); const scene = new THREE.Scene(); const { sun } = toyLight(THREE, scene, renderer, { shadow: true });
   sun.position.set(-5, 10, 5.5); sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -7.5, right: 7.5, top: 6.5, bottom: -6.5, near: 1, far: 26 }); sun.shadow.radius = 3; sun.shadow.normalBias = 0.025; sun.shadow.bias = -0.0004; sun.shadow.intensity = 0.72;
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 60); const toy = toyMaterial(THREE);
-  const tiles = tileMesh(); scene.add(tiles); const scenery = createScenery(scene, toy, { floor: FLOOR });
-  const dragon = createDragon(toy); const nest = cell(GOAL); dragon.group.position.set(nest.x, nest.y, nest.z); dragon.group.scale.setScalar(1.12); scene.add(dragon.group);
+  await breathe(); const tiles = tileMesh(); scene.add(tiles); await breathe(); const scenery = createScenery(scene, toy, { floor: FLOOR });
+  await breathe(); const dragon = createDragon(toy); const nest = cell(GOAL); dragon.group.position.set(nest.x, nest.y, nest.z); dragon.group.scale.setScalar(1.12); scene.add(dragon.group);
   const die = new THREE.Mesh(dieGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22 })); die.castShadow = true; die.visible = false; scene.add(die);
   const halo = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.035, 10, 44), new THREE.MeshBasicMaterial({ color: '#fff3a8', toneMapped: false })); halo.rotation.x = -Math.PI / 2; halo.visible = false; scene.add(halo);
   // monetine e scintille: una sola chiamata di disegno per tutte
@@ -65,6 +65,7 @@ export async function createWorld(host, { onCell, calm = false, me = null }) {
   const pawns = new Map(), geos = new Map(), anims = new Set(), press = new Float32Array(CELLS.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), K = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), O = new THREE.Vector3(), tint = new THREE.Color();
   let S = null, who = null, wide = false, winner = null, top = 130, bottom = 130, W = 1, H = 1, raf = 0, last = 0, hot = 0, clock = 0, shown = false, asleep = false, dimmed = 0, dead = false, shake = 0, wave = -1, dirtyTiles = true, stale = true, slow = 0, seen = 0;
+  let era = 0; // cambia quando lo stato salta: le animazioni rimaste a meta' si fermano li'
   const pan = { x: 0, z: 0 }; const goal = { x: 0, y: 0, z: 0, ppu: 40, el: 1.08, yaw: 0, cy: 0 }, eye = { ...goal };
   const geometry = w => { if (!geos.has(w)) geos.set(w, pawnGeometry(w)); return geos.get(w); };
 
@@ -110,14 +111,15 @@ export async function createWorld(host, { onCell, calm = false, me = null }) {
     if (dirtyTiles) { drawTiles(now); stale = true; } const flying = drawSparks(dt), moving = lens(dt); dragon.update(clock, dt, calm); scenery.update(clock, calm);
     const p = pawns.get(who); halo.visible = !!p && !winner && S?.phase === 'play'; if (halo.visible) { const b = calm ? 0 : Math.sin(clock * 4); halo.position.set(p.x, p.ground + 0.03, p.z); halo.scale.setScalar(p.s * (1.12 + b * 0.05)); if (!p.moving && !calm) p.m.scale.set(p.s * (1 - b * 0.012), p.s * (1 + b * 0.022), p.s * (1 - b * 0.012)); }
     if (anims.size || dragon.busy || stale) { renderer.shadowMap.needsUpdate = true; stale = anims.size > 0 || dragon.busy; }
-    renderer.render(scene, camera); label(tags[0], who, true); label(tags[1], me === who ? null : me, false); return flying || moving || anims.size > 0 || dragon.busy;
+    renderer.render(scene, camera); const a = label(tags[0], who, true); label(tags[1], me === who ? null : me, false, a); return flying || moving || anims.size > 0 || dragon.busy;
   }
-  function label(e, id, active) {
-    const p = pawns.get(id); if (!p || winner || wide && !active) { e.style.opacity = 0; return; } const text = id === me ? 'Tu' : S.players.find(q => q.id === id)?.name || ''; if (e.textContent !== text) e.textContent = text;
-    O.set(p.x, p.y + p.s * 1.12, p.z).project(camera); const x = (O.x + 1) / 2 * W, y = (1 - O.y) / 2 * H; e.style.opacity = x < 6 || x > W - 6 || y < top + 14 || y > H - 20 ? 0 : 1; e.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  /** Il nome sopra alla pedina. Se due nomi si toccano, il proprio sale. */
+  function label(e, id, active, other) {
+    const p = pawns.get(id); if (!p || winner || wide && !active) { e.style.opacity = 0; return null; } const text = id === me ? 'Tu' : S.players.find(q => q.id === id)?.name || ''; if (e.textContent !== text) e.textContent = text;
+    O.set(p.x, p.y + p.s * 1.12, p.z).project(camera); const x = (O.x + 1) / 2 * W, w = text.length * 5 + 14; let y = (1 - O.y) / 2 * H; if (other && Math.abs(x - other.x) < w + other.w && Math.abs(y - other.y) < 27) y = other.y - 28; e.style.opacity = x < 6 || x > W - 6 || y < top + 14 || y > H - 20 ? 0 : 1; e.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; return { x, y, w };
   }
   function tick(now) {
-    raf = 0; if (dead || !shown || asleep || dimmed >= 2) return; raf = requestAnimationFrame(tick); const gap = now < hot || anims.size ? 0 : dimmed || calm ? 90 : 40; if (last && now - last < gap - 4) return;
+    raf = 0; if (dead || !shown || asleep || dimmed >= 2 || gl.isContextLost()) return; raf = requestAnimationFrame(tick); const gap = now < hot || anims.size ? 0 : dimmed || calm ? 90 : 40; if (last && now - last < gap - 4) return;
     const dt = last ? Math.min(0.06, (now - last) / 1000) : 0.016; const busy = frame(now, dt); if (busy) hot = Math.max(hot, now + 60);
     // se il telefono non ce la fa si abbassa la definizione, poi si rinuncia alle ombre
     if (last && !gap && now - last < 400) { slow = slow * 0.94 + (now - last) * 0.06; if (++seen > 50 && slow > 27 && gear <= steps.length) { seen = 0; slow = 16; gear++; if (gear < steps.length) { renderer.setPixelRatio(steps[gear]); renderer.setSize(W, H, false); } else { sun.castShadow = false; } } } last = now;
@@ -125,7 +127,7 @@ export async function createWorld(host, { onCell, calm = false, me = null }) {
 
   // ---------------------------------------------------------------- dita: tocco = leggi la casella, trascina = guardati intorno
   let down = null;
-  canvas.addEventListener('pointerdown', e => { if (e.isPrimary) down = { x: e.clientX, y: e.clientY, px: pan.x, pz: pan.z, t: performance.now(), far: false }; });
+  canvas.addEventListener('pointerdown', e => { if (!e.isPrimary) return; const p = pawns.get(who); down = { x: e.clientX, y: e.clientY, px: p ? goal.x - p.x : 0, pz: p ? goal.z - p.z + 0.12 : 0, t: performance.now(), far: false }; }); // si parte da quello che si vede, non da dove sta la pedina
   canvas.addEventListener('pointermove', e => { if (!down || !e.isPrimary || wide || winner) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (!down.far && Math.hypot(dx, dy) < 9) return; down.far = true; const p = pawns.get(who); if (!p) return; const hx = COLS / 2 + Math.abs(p.x), hz = ROWS / 2 + Math.abs(p.z); pan.x = clamp(down.px - dx / eye.ppu, -hx, hx); pan.z = clamp(down.pz - dy / eye.ppu / Math.sin(eye.el), -hz, hz); aim(); });
   const up = e => { const d = down; down = null; if (!d || d.far || e.type === 'pointercancel' || performance.now() - d.t > 700) return; const r = canvas.getBoundingClientRect(); const a = new THREE.Vector3((e.clientX - r.left) / W * 2 - 1, 1 - (e.clientY - r.top) / H * 2, 0.5).unproject(camera).sub(camera.position); let best = -1, near = 1e9; for (let i = 0; i <= GOAL; i++) { const c = cell(i), t = (c.y - camera.position.y) / a.y, x = camera.position.x + a.x * t, z = camera.position.z + a.z * t; if (t > 0 && t < near && Math.abs(x - c.x) < 0.5 && Math.abs(z - c.z) < 0.5) { near = t; best = i; } } if (best >= 0) onCell(best); };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -140,28 +142,28 @@ export async function createWorld(host, { onCell, calm = false, me = null }) {
   const show = b => { die.visible = b; stale = true; if (b) die.scale.setScalar(1); };
   const api = {
     kind: 'world', get me() { return me; }, set me(v) { me = v; },
-    setState(s) { cut(); S = s; winner = s.phase === 'end' ? s.win : null; who = s.win || s.turn; pan.x = pan.z = 0; for (const p of s.players) { const q = pawns.get(p.id); if (q) { q.pos = p.pos; q.moving = false; } } spinning = null; show(false); api.sync(s); settle(); aim(true); mood(); },
+    setState(s) { era++; cut(); S = s; winner = s.phase === 'end' ? s.win : null; who = s.win || s.turn; pan.x = pan.z = 0; for (const p of s.players) { const q = pawns.get(p.id); if (q) { q.pos = p.pos; q.moving = false; } } spinning = null; show(false); api.sync(s); settle(); aim(true); mood(); },
     sync(s) {
       S = s; const ids = new Set(s.players.map(p => p.id)); for (const [id, p] of pawns) if (!ids.has(id)) { scene.remove(p.m); pawns.delete(id); }
       for (const p of s.players) { const w = p.pawn || 'uovo'; let q = pawns.get(p.id); if (!q) { const m = new THREE.Mesh(geometry(w), toy); m.castShadow = true; m.receiveShadow = true; scene.add(m); q = { m, w, pos: p.pos, x: 0, y: 0, z: 0, s: 1, ground: 0, fresh: true }; pawns.set(p.id, q); } else if (q.w !== w) { q.w = w; q.m.geometry = geometry(w); } q.pos = p.pos; }
       for (const [id, p] of pawns) if (p.fresh) { p.fresh = false; place(p, spot(id, p.pos)); } settle(220); stale = true; mood(); wake();
     },
     turn(id) { who = id; pan.x = pan.z = 0; aim(); mood(); },
-    async walk(id, f, t) { const p = pawns.get(id); if (!p) return; who = id; pan.x = pan.z = 0; p.moving = true; const dir = t > f ? 1 : -1; let n = 0; for (let i = f; i !== t;) { i += dir; p.pos = i; mood(); await hop(p, spot(id, i), calm ? 70 : 250, calm ? 0 : 0.46); if (!pawns.has(id)) return; play('step', n++); dip(i); if (i === t) spark(p.x, p.y + 0.05, p.z, 7, { up: 1.5, out: 1.2, colors: ['#ffffff', '#fff3a8'], size: 0.7, life: 0.5 }); } p.moving = false; settle(200); await sleep(calm ? 60 : 240); },
-    async fly(id, f, t) { const p = pawns.get(id); if (!p) return; who = id; pan.x = pan.z = 0; p.moving = true; play('fly'); p.pos = t; mood(); const o = spot(id, t); let k = 0; const trail = calm ? 0 : setInterval(() => spark(p.x, p.y + 0.35, p.z, 2, { up: 0.6, out: 0.5, size: 0.7, life: 0.5 }), 70); await hop(p, o, calm ? 90 : 980, calm ? 0 : 1.9, (t > f ? 1 : -1) * Math.PI * 2); clearInterval(trail); void k; p.moving = false; if (!pawns.has(id)) return; play('land'); dip(t); if (!calm) shake = 0.05; spark(p.x, p.y + 0.05, p.z, 12, { up: 2, out: 1.6 }); settle(200); await sleep(calm ? 60 : 300); },
+    async walk(id, f, t) { const p = pawns.get(id), now = era; if (!p) return; who = id; pan.x = pan.z = 0; p.moving = true; const dir = t > f ? 1 : -1; let n = 0; for (let i = f; i !== t;) { i += dir; p.pos = i; mood(); await hop(p, spot(id, i), calm ? 70 : 250, calm ? 0 : 0.46); if (era !== now || !pawns.has(id)) return; play('step', n++); dip(i); if (i === t) spark(p.x, p.y + 0.05, p.z, 7, { up: 1.5, out: 1.2, colors: ['#ffffff', '#fff3a8'], size: 0.7, life: 0.5 }); } p.moving = false; settle(200); await sleep(calm ? 60 : 240); },
+    async fly(id, f, t) { const p = pawns.get(id), now = era; if (!p) return; who = id; pan.x = pan.z = 0; p.moving = true; play('fly'); p.pos = t; mood(); const o = spot(id, t); const trail = calm ? 0 : setInterval(() => spark(p.x, p.y + 0.35, p.z, 2, { up: 0.6, out: 0.5, size: 0.7, life: 0.5 }), 70); await hop(p, o, calm ? 90 : 980, calm ? 0 : 1.9, (t > f ? 1 : -1) * Math.PI * 2); clearInterval(trail); if (era !== now || !pawns.has(id)) return; p.moving = false; play('land'); dip(t); if (!calm) shake = 0.05; spark(p.x, p.y + 0.05, p.z, 12, { up: 2, out: 1.6 }); settle(200); await sleep(calm ? 60 : 300); },
     /** Il numero arriva dalla rete tra un attimo: intanto il dado si agita in aria. */
-    spin() { if (calm || spinning) return; const e = landing(); const s = spinning = { x: goal.x, z: goal.z + 1.1, a: 0 }; show(true); void e; const go = () => { if (spinning !== s) return; run(700, k => { if (spinning !== s) return; const t = s.a + k * 0.7; die.position.set(s.x + Math.sin(t * 13) * 0.13, goal.y + 1.35 + Math.sin(t * 17) * 0.12, s.z + Math.cos(t * 11) * 0.1); die.rotation.set(t * 11, t * 7, t * 5); die.scale.setScalar(Math.min(1, t * 6)); }).then(() => { s.a += 0.7; if (s.a < 6) go(); else if (spinning === s) { spinning = null; show(false); } }); }; go(); },
+    spin() { if (calm || spinning) return; const s = spinning = { x: goal.x, z: goal.z + 1.1, a: 0 }; show(true); const go = () => { if (spinning !== s) return; run(700, k => { if (spinning !== s) return; const t = s.a + k * 0.7; die.position.set(s.x + Math.sin(t * 13) * 0.13, goal.y + 1.35 + Math.sin(t * 17) * 0.12, s.z + Math.cos(t * 11) * 0.1); die.rotation.set(t * 11, t * 7, t * 5); die.scale.setScalar(Math.min(1, t * 6)); }).then(() => { s.a += 0.7; if (s.a < 6) go(); else if (spinning === s) { spinning = null; show(false); } }); }; go(); },
     async roll(v, id, rest) {
-      const from = spinning ? die.position.clone() : new THREE.Vector3(goal.x - 0.9, goal.y + 1.5, goal.z + 3.2); const q0 = spinning ? die.quaternion.clone() : new THREE.Quaternion().setFromEuler(new THREE.Euler(1, 2, 0.5)); spinning = null; const e = landing(), end = new THREE.Quaternion().setFromAxisAngle(UP, (Math.random() - 0.5) * 0.7).multiply(faceUp(v)), y1 = ground(e.x, e.z) + DIE / 2; show(true);
+      const now = era, from = spinning ? die.position.clone() : new THREE.Vector3(goal.x - 0.9, goal.y + 1.5, goal.z + 3.2); const q0 = spinning ? die.quaternion.clone() : new THREE.Quaternion().setFromEuler(new THREE.Euler(1, 2, 0.5)); spinning = null; const e = landing(), end = new THREE.Quaternion().setFromAxisAngle(UP, (Math.random() - 0.5) * 0.7).multiply(faceUp(v)), y1 = ground(e.x, e.z) + DIE / 2; show(true);
       const over = () => { rest?.(); for (const k of [-1, 1]) spark(e.x + k * 0.5, y1 - 0.2, e.z + 0.1, 4, { up: 1.3, out: 0.9, size: 0.8, life: 0.6 }); };
-      if (calm) { die.position.set(e.x, y1, e.z); die.quaternion.copy(end); wake(); over(); await sleep(900); show(false); wake(); return; }
+      if (calm) { die.position.set(e.x, y1, e.z); die.quaternion.copy(end); wake(); over(); await sleep(900); if (era === now) { show(false); wake(); } return; }
       const dx = e.x - from.x, dz = e.z - from.z, axis = new THREE.Vector3(dz, 0, -dx).normalize(), hit = [0.4, 0.68, 0.87, 1], high = [0, 0.75, 0.26, 0.06]; let n = 0; const q = new THREE.Quaternion();
       await run(1250, k => {
         const g = 1 - (1 - k) ** 1.7, i = Math.max(0, hit.findIndex(h => k <= h)), a = i ? hit[i - 1] : 0, u = (k - a) / (hit[i] - a); die.position.x = from.x + dx * g; die.position.z = from.z + dz * g; const gy = lerp(ground(die.position.x, die.position.z) + DIE / 2, y1, k);
         die.position.y = i ? gy + 4 * high[i] * u * (1 - u) + (k < 0.98 ? 0.03 * (1 - k) : 0) : lerp(from.y, gy, u * u); const left = (1 - k) ** 1.5 * 15; q.setFromAxisAngle(axis, -left).multiply(end); die.quaternion.copy(q); if (k < 0.12) die.quaternion.slerpQuaternions(q0, q, k / 0.12); die.scale.setScalar(1);
         while (n < 3 && k >= hit[n]) { play('knock', n); shake = 0.05 / (n + 1); spark(die.position.x, gy - DIE / 2 + 0.04, die.position.z, 5 - n, { up: 1.2, out: 1.3, colors: ['#ffffff', '#fff1c4'], size: 0.6, life: 0.4 }); n++; }
       });
-      over(); await run(190, k => die.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.16)); await sleep(620); await run(150, k => die.scale.setScalar(Math.max(0.01, 1 - k))); show(false); wake();
+      if (era !== now) return; over(); await run(190, k => die.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.16)); await sleep(620); if (era !== now) return; await run(150, k => die.scale.setScalar(Math.max(0.01, 1 - k))); if (era === now) { show(false); wake(); }
     },
     async win(id) { who = id; winner = id; wide = false; pan.x = pan.z = 0; aim(); mood(); if (!calm) { for (let k = 0; k < 6; k++) setTimeout(() => !dead && winner && spark(nest.x + (Math.random() - 0.5), nest.y + 0.3, nest.z + (Math.random() - 0.5) * 0.6, 14, { up: 4.2, out: 1.6, life: 1.3, size: 1.15 }), 250 + k * 420); } await sleep(calm ? 1200 : 3200); },
     overview(b) { wide = b; pan.x = pan.z = 0; aim(); },
@@ -171,8 +173,10 @@ export async function createWorld(host, { onCell, calm = false, me = null }) {
     show(b) { shown = b; host.classList.toggle('lit', b); if (b) { api.resize(); stale = true; wake(); } },
     awake(b) { asleep = !b; if (b) { stale = true; wake(); } },
     resize() { W = host.clientWidth || innerWidth; H = host.clientHeight || innerHeight; renderer.setSize(W, H, false); canvas.style.width = W + 'px'; canvas.style.height = H + 'px'; aim(true); },
-    stats() { const N = Object.keys(SIDES).map(n => [n, new THREE.Vector3(...SIDES[n]).applyQuaternion(die.quaternion).y]).sort((a, b) => b[1] - a[1])[0]; return { dado: +N[0], dritto: N[1] > 0.999, ...renderer.info.render, geometrie: renderer.info.memory.geometries, texture: renderer.info.memory.textures, passo: steps[gear] || 0, ms: Math.round(slow * 10) / 10 }; },
+    /** Per le prove: dove si vede una casella sullo schermo, e se le pedine sono al loro posto. */
+    where(i) { const c = cell(i); O.set(c.x, c.y, c.z).project(camera); return { x: (O.x + 1) / 2 * W, y: (1 - O.y) / 2 * H }; },
+    stats() { const N = Object.keys(SIDES).map(n => [n, new THREE.Vector3(...SIDES[n]).applyQuaternion(die.quaternion).y]).sort((a, b) => b[1] - a[1])[0]; return { dado: +N[0], dritto: N[1] > 0.999, posti: Object.fromEntries([...pawns].map(([id, p]) => { const o = spot(id, p.pos); return [id, Math.hypot(o.x - p.x, o.z - p.z, o.y - p.y) < 0.02 ? p.pos : `${p.pos}?`]; })), ...renderer.info.render, geometrie: renderer.info.memory.geometries, texture: renderer.info.memory.textures, passo: steps[gear] || 0, ms: Math.round(slow * 10) / 10 }; },
     dispose() { dead = true; cancelAnimationFrame(raf); cut(); scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); scene.environment?.dispose(); renderer.dispose(); canvas.remove(); tags.forEach(e => e.remove()); host.classList.remove('lit'); },
   };
-  drawTiles(0); drawSparks(0); api.resize(); renderer.compile(scene, camera); return api;
+  drawTiles(0); drawSparks(0); api.resize(); await breathe(); renderer.compile(scene, camera); await breathe(); return api;
 }

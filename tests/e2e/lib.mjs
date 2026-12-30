@@ -7,11 +7,14 @@ export const SIZES = [[360, 640], [390, 844], [430, 932], [375, 667], [412, 915]
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 export const check = (ok, what) => { if (!ok) throw new Error('Controllo fallito: ' + what); };
 
+/** Sul telefono: quando il dado 3D si ferma, annota il numero uscito e la faccia che guarda in alto. */
+const watchDie = () => { window.__facce = []; setInterval(() => { const v = window.sud?.view; if (!v || v.__w || v.kind !== 'world') return; v.__w = true; const roll = v.roll; v.roll = (n, id, rest) => roll(n, id, () => { const s = v.stats(); window.__facce.push([n, s.dado, s.dritto]); rest?.(); }); }, 100); };
+
 export class Table {
-  static async open({ url, query = '?nosw', headless = true } = {}) {
+  static async open({ url, query = '?nosw', headless = true, args = [] } = {}) {
     const t = new Table(); t.srv = url ? null : await serve(0, { log: false }); t.url = url || t.srv.url; t.query = query;
-    t.browser = await chromium.launch({ channel: 'chrome', headless, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
-    t.phones = []; t.errors = []; t.dice = new Map(); t.notes = []; return t;
+    t.browser = await chromium.launch({ channel: 'chrome', headless, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...args] });
+    t.phones = []; t.errors = []; t.dice = new Map(); t.notes = []; t.faces = 0; return t;
   }
   async close() { for (const p of this.phones) p.bot = false; await this.browser.close().catch(() => {}); await this.srv?.close(); }
   log(...a) { console.log(`[${((Date.now() - (this.t0 ||= Date.now())) / 1000).toFixed(1)}s]`, ...a); }
@@ -19,7 +22,7 @@ export class Table {
   async phone(name, { size, calm = false, ...ctx } = {}) {
     const [width, height] = size || SIZES[this.phones.length % SIZES.length];
     const c = await this.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'it-IT', reducedMotion: calm ? 'reduce' : 'no-preference', ...ctx });
-    const p = new Phone(this, name, c); await p.tab(); this.phones.push(p); return p;
+    await c.addInitScript(watchDie); const p = new Phone(this, name, c); await p.tab(); this.phones.push(p); return p;
   }
   async until(what, fn, ms = 30000) {
     const end = Date.now() + ms; let last;
@@ -53,6 +56,7 @@ export class Table {
   async record() {
     for (const p of this.open()) {
       const d = await p.page.evaluate(() => { const S = window.sud.dir?.S; return S ? S.fx.filter(f => f.k === 'die').map(f => [`${S.seed}#${f.i}`, `${f.p}=${f.v}`]) : []; }).catch(() => []);
+      for (const [n, up, flat] of await p.page.evaluate(() => (window.__facce || []).splice(0)).catch(() => [])) { this.faces++; if (n !== up || !flat) throw new Error(`il dado 3D di ${p.name} mostra ${up}${flat ? '' : ' storto'} invece di ${n}`); }
       for (const [k, v] of d) { const o = this.dice.get(k); if (!o) this.dice.set(k, v); else if (o !== v) throw new Error(`dado diverso su ${p.name}: ${k} ${o} / ${v}`); }
     }
   }

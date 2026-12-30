@@ -17,7 +17,7 @@ export function Game({ app }) {
   const alert = idle && !ended && (mustDrink || extra || kiss);
   const card = !alert && (cur?.k === 'note' || (ph && ph.k !== 'roll'));
   useEffect(() => { if (alert) app.closeSheet(); }, [!!alert]);
-  useEffect(() => { app.view?.dim?.(!!card || !!alert); }, [!!card, !!alert]);
+  const veil = alert || ended ? 2 : card ? 1 : 0; useEffect(() => { app.view?.dim?.(veil); }, [veil, app.view]); // 2 = coperto del tutto: non si disegna
   const S = V; const low = useRef(null);
   useLayoutEffect(() => { if (!alert) app.inset(low.current?.offsetHeight || 0); });
   return html`<main class=${cx('game', card && 'with-card')}>
@@ -46,7 +46,7 @@ function Strip({ app, S, me, on, boss }) {
 function Turn({ app, S, me, on, cur, ph }) {
   const { room } = app.ses; const by = ph?.by || S.turn; const p = playerOf(S, by); const myTurn = ph?.k === 'roll' && by === me; const slow = useLater(S.step + '|' + on.has(by), on.has(by) ? 25000 : 400);
   const rolling = app.rolling === S.step || room.pending('roll');
-  if (cur) { const q = playerOf(app.dir.S, cur.p) || p; return html`<div class="say"><${Avatar} id=${q?.pawn} s=${40} /><b>${cur.k === 'die' ? `${q?.name} tira…` : cur.k === 'turn' ? `Tocca a ${q?.name}` : cur.k === 'win' ? `${q?.name} arriva al nido!` : cur.k === 'fly' ? `${q?.name} vola alla ${cur.t || 'partenza'}` : cur.k === 'walk' ? `${q?.name} ${cur.t < cur.f ? 'torna' : 'va'} alla ${cur.t}` : q?.name || ''}</b></div>`; }
+  if (cur) { const q = playerOf(app.dir.S, cur.p) || p; return html`<div class="say"><${Avatar} id=${q?.pawn} s=${40} /><b>${cur.k === 'die' ? (app.dir.rest === cur.i ? `${q?.name} fa ${cur.v}` : `${q?.name} tira…`) : cur.k === 'turn' ? `Tocca a ${q?.name}` : cur.k === 'win' ? `${q?.name} arriva al nido!` : cur.k === 'fly' ? `${q?.name} vola alla ${cur.t || 'partenza'}` : cur.k === 'walk' ? `${q?.name} ${cur.t < cur.f ? 'torna' : 'va'} alla ${cur.t}` : q?.name || ''}</b></div>`; }
   if (!ph || !p) return null;
   if (myTurn) return html`<div class="throw"><${Btn} big icon="dice" sound="shake" off=${rolling} onTap=${() => app.roll()}>${rolling ? 'Rotola…' : ph.again ? 'Tira ancora' : 'Tira il dado'}<//></div>`;
   return html`<div class="say"><${Avatar} id=${p.pawn} s=${40} /><b>${on.has(by) ? `Tocca a ${p.name}` : `${p.name} non risponde`}</b>${slow && mayForce(S, me, on) ? html`<button type="button" class="mini-b" onClick=${() => { play('tap'); app.act('next', {}, AT); }}>Salta il turno</button>` : null}</div>`;
