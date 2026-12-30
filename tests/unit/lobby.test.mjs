@@ -147,3 +147,12 @@ test('validazione: gli stati alterati vengono scartati', () => {
   assert.equal(apply(good, { p: A, id: cid(), k: '__proto__', n: 1 }).code, 'no');
   assert.equal(apply(good, { p: A, id: cid(), k: 'constructor', n: 1 }).code, 'no');
 });
+
+test('chi guida il tavolo riordina i posti dopo il giro', () => {
+  let s = send(lobby(4), A, 'seats'); send(s, A, 'seatSort', { o: [D, C, B, A] }, { code: 'stale' });
+  s = send(s, A, 'tap'); s = send(s, A, 'seatSkip', { p: B }); s = send(s, C, 'tap'); s = send(s, D, 'tap'); assert.ok(seatsDone(s));
+  send(s, B, 'seatSort', { o: [D, C, B, A] }, { code: 'no' });
+  for (const o of [[A, B], [A, A, B, C], [A, B, C, 'zzzzzzzz'], 'x', undefined]) send(s, A, 'seatSort', { o }, { code: 'stale' });
+  s = send(s, A, 'seatSort', { o: [B, D, A, C] }); assert.deepEqual(seatOrder(s), [B, D, A, C]); assert.ok(seatsDone(s));
+  s = send(s, A, 'seatOk'); assert.deepEqual(s.players.map(p => p.id), [B, D, A, C]); assert.equal(s.turn, B);
+});

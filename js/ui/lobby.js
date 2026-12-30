@@ -34,7 +34,7 @@ export function Lobby({ app, S }) {
         ${p.id === me ? html`<button type="button" class="mini" aria-label="Cambia nome" onClick=${() => setEdit(true)}><${Icon} n="edit" s=${20} /></button>` : isBoss ? html`<button type="button" class="mini" aria-label=${'Togli ' + p.name} onClick=${() => setKick(p)}><${Icon} n="close" s=${18} /></button>` : null}</li>`; })}
         ${S.players.length < MAX_PLAYERS ? html`<li class="free"><button type="button" onClick=${() => { play('tap'); setTab('invito'); }}><i class="av spot"><${Icon} n="plus" s=${20} /></i><span><b>Posto libero</b><small>${MAX_PLAYERS - S.players.length === 1 ? 'Ne resta uno' : `Ne restano ${MAX_PLAYERS - S.players.length}`}: invita qualcuno</small></span></button></li>` : null}</ul>
       <label class=${cx('switch', !isBoss && 'ro')}><span><b>Per vincere serve il tiro esatto</b><small>${S.opt.exact ? 'Chi supera il nido rimbalza indietro.' : 'Basta arrivare al nido o superarlo.'}</small></span><input type="checkbox" checked=${S.opt.exact} disabled=${!isBoss} onChange=${e => app.act('opt', { exact: e.target.checked })} /><i></i></label>` : null}
-    <p class="fine">Gioco per maggiorenni. Si può sempre bere acqua o passare.</p>
+    <p class="fine">Gioco per maggiorenni. Bevete con la testa.</p>
   </div>
   <footer class="bar">${isBoss ? html`<${Btn} big icon="people" off=${few || room.pending('seats')} onTap=${() => app.act('seats')}>${few ? 'Aspetta gli altri' : 'Decidiamo i posti'}<//>` : html`<p class="wait"><span><b>${bossName}</b> dà il via quando ci siete tutti</span></p>`}</footer>
   ${edit && html`<${Rename} app=${app} S=${S} me=${mine} onClose=${() => setEdit(false)} />`}

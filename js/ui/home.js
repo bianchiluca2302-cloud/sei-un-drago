@@ -45,7 +45,7 @@ export function Home({ app }) {
         <${Btn} big icon="flag" onTap=${enter}>Entra<//><${Btn} tone="soft" wide=${false} onTap=${() => { setOpen(false); setErr(null); }}>Indietro<//>`
     : S ? html`<div class="pair-soft"><${Btn} tone="soft" onTap=${() => { app.back = null; app.draw(); }}>Nuova partita<//><${Btn} tone="soft" onTap=${() => setOpen(true)}>Ho un codice<//></div>`
     : html`<${Btn} big icon="plus" onTap=${create}>Crea partita<//><${Btn} tone="soft" wide=${false} onTap=${() => setOpen(true)}>Ho un codice<//>`}
-    <p class="fine">Gioco per maggiorenni. Si può sempre bere acqua o passare.</p>
+    <p class="fine">Gioco per maggiorenni. Bevete con la testa.</p>
   </div></main>`;
 }
 

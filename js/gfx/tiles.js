@@ -1,6 +1,6 @@
 // Disegno delle caselle su canvas: lo usano l'atlante del tabellone 3D e il ripiego 2D.
 
-import { CELLS } from '../engine/board.js';
+import { CELLS, PATH, ROWS } from '../engine/board.js';
 import { ICONS } from './icons.js';
 
 /** a = colore pieno, b = ombra, c = luce, ink = testo e icona sopra il colore. */
@@ -46,22 +46,20 @@ export function fitText(ctx, text, size, max) {
   if (w > max) ctx.font = `${size * max / w}px ${FONT}`;
 }
 
-/** Disegna la casella i nel quadrato (x, y, s). edge = false lascia i bordi pieni (per l'atlante 3D). */
-export function drawTile(ctx, i, x, y, s, { flat = false } = {}) {
+/** Disegna la casella i nel quadrato (x, y, s). bare = solo numero, icona e scritta: il fondo lo mette la corsia. */
+export function drawTile(ctx, i, x, y, s, { bare = false } = {}) {
   const cell = CELLS[i];
   const col = COLORS[cell.g];
   const u = s / 256;
   ctx.save();
   ctx.translate(x, y); ctx.scale(u, u);
-  if (flat) { ctx.fillStyle = col.b; roundRect(ctx, 4, 10, 248, 242, 40); ctx.fill(); }
-  const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, col.c); g.addColorStop(0.28, col.a); g.addColorStop(1, col.a);
-  ctx.fillStyle = flat ? g : col.a;
-  if (flat) { roundRect(ctx, 4, 2, 248, 236, 40); ctx.fill(); } else ctx.fillRect(0, 0, 256, 256);
-  // riflesso da smalto
-  ctx.globalAlpha = 0.28; ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.ellipse(92, 26, 74, 13, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1;
+  if (!bare) {
+    ctx.fillStyle = col.a; ctx.fillRect(0, 0, 256, 256);
+    // riflesso da smalto
+    ctx.globalAlpha = 0.28; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.ellipse(92, 26, 74, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
 
   if (i === 0 || i === GOAL_CELL) {
     drawIcon(ctx, cell.i, 128, 96, 122, col.ink, col.a);
@@ -81,6 +79,35 @@ export function drawTile(ctx, i, x, y, s, { flat = false } = {}) {
   ctx.restore();
 }
 const GOAL_CELL = CELLS.length - 1;
+
+const WALL = '#0b0a0d';
+/**
+ * Il percorso come una corsia sola: le caselle che si seguono si toccano, tra una corsia e l'altra c'e' un muro nero.
+ * T = lato della cella sul foglio, wall = mezzo spessore del muro.
+ */
+export function drawPath(ctx, T, wall = T * 0.085) {
+  const box = i => { const p = PATH[i]; return { x: p.x * T, y: (ROWS - 1 - p.y) * T }; };
+  const toward = (i, j) => { const a = PATH[i], b = PATH[j]; return !b ? '' : b.x > a.x ? 'r' : b.x < a.x ? 'l' : b.y > a.y ? 't' : 'b'; };
+  ctx.fillStyle = WALL; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  for (let i = 0; i < CELLS.length; i++) {
+    const { x, y } = box(i), col = COLORS[CELLS[i].g]; const open = toward(i, i - 1) + toward(i, i + 1); const w = k => (open.includes(k) ? 0 : wall);
+    const L = x + w('l'), R = x + T - w('r'), U = y + w('t'), D = y + T - w('b'), r = T * 0.2; const c = (a, b) => (open.includes(a) || open.includes(b) ? 0 : r);
+    ctx.fillStyle = col.a; ctx.beginPath(); ctx.moveTo(L + c('l', 't'), U); ctx.arcTo(R, U, R, D, c('r', 't')); ctx.arcTo(R, D, L, D, c('r', 'b')); ctx.arcTo(L, D, L, U, c('l', 'b')); ctx.arcTo(L, U, R, U, c('l', 't')); ctx.closePath(); ctx.fill();
+    // spigolo interno della curva: il muro arriva fin li'
+    ctx.fillStyle = WALL; for (const [a, b, X, Y] of [['l', 't', x, y], ['r', 't', x + T, y], ['r', 'b', x + T, y + T], ['l', 'b', x, y + T]]) if (open.includes(a) && open.includes(b)) { ctx.beginPath(); ctx.arc(X, Y, wall, 0, Math.PI * 2); ctx.fill(); }
+    const m = wall + T * 0.015; drawTile(ctx, i, x + m, y + m, T - m * 2, { bare: true });
+  }
+  // confine sottile e freccia verso la casella dopo
+  for (let i = 0; i < CELLS.length - 1; i++) {
+    const { x, y } = box(i), d = toward(i, i + 1); const flat = d === 'l' || d === 'r'; const t = T * 0.026;
+    ctx.fillStyle = 'rgba(11,10,13,.62)';
+    if (flat) ctx.fillRect((d === 'r' ? x + T : x) - t / 2, y + wall, t, T - wall * 2); else ctx.fillRect(x + wall, (d === 'b' ? y + T : y) - t / 2, T - wall * 2, t);
+    const X = flat ? (d === 'r' ? x + T : x) : x + T * 0.8, Y = flat ? y + T * 0.36 : (d === 'b' ? y + T : y) + T * 0.1, r = T * 0.082;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = WALL; ctx.lineWidth = T * 0.028; ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.save(); ctx.translate(X, Y); ctx.rotate({ r: 0, b: Math.PI / 2, l: Math.PI, t: -Math.PI / 2 }[d]);
+    ctx.fillStyle = WALL; ctx.beginPath(); ctx.moveTo(r * 0.62, 0); ctx.lineTo(-r * 0.34, -r * 0.56); ctx.lineTo(-r * 0.34, r * 0.56); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+}
 function longest(ctx, rows) { ctx.font = `37px ${FONT}`; return ctx.measureText(rows[0]).width > ctx.measureText(rows[1]).width ? rows[0] : rows[1]; }
 
 export function mix(a, b, t) {

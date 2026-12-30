@@ -3,6 +3,15 @@ import { html, Btn, Icon, Avatar, Name, Big, Sheet, useState, useEffect, useRef,
 import { managerOf, seatOrder, seatsDone, playerOf } from '../engine/engine.js';
 import { play, buzz } from '../app/sound.js';
 
+/** Chi guida il tavolo sposta le persone su e giu'. Si salva tutto insieme, cosi' la rete lenta non mescola i tocchi. */
+function Order({ app, S, start, onClose }) {
+  const [list, setList] = useState(start); const [moved, setMoved] = useState(null); const ids = list.filter(id => playerOf(S, id)); for (const id of start) if (!ids.includes(id)) ids.push(id);
+  const go = (k, d) => { const n = [...ids]; [n[k], n[k + d]] = [n[k + d], n[k]]; play('tap'); setMoved(n[k + d]); setList(n); };
+  return html`<main class="seats ok violet"><div class="seats-top short"><p class="over">Ordine dei posti</p><p>Il primo comincia. Chi è <b>sotto</b> siede alla <b>sinistra</b> di chi è sopra.</p></div>
+    <ol class="order scroll">${ids.map((id, k) => { const p = playerOf(S, id); return html`<li key=${id} class=${cx(moved === id && 'moved')}><i>${k + 1}</i><${Avatar} id=${p.pawn} s=${42} /><b>${p.name}</b><button type="button" class="up" aria-label=${`Sposta su ${p.name}`} disabled=${k === 0} onClick=${() => go(k, -1)}><${Icon} n="left" s=${24} /></button><button type="button" class="down" aria-label=${`Sposta giù ${p.name}`} disabled=${k === ids.length - 1} onClick=${() => go(k, 1)}><${Icon} n="left" s=${24} /></button></li>`; })}</ol>
+    <footer class="bar"><${Btn} big icon="check" onTap=${() => { app.act('seatSort', { o: ids }); onClose(); }}>Salva ordine<//><${Btn} tone="soft" sound="back" onTap=${onClose}>Annulla<//></footer></main>`;
+}
+
 /** Tavolo rotondo visto dall'alto. Il proprio posto sta in basso, quindi chi e' a sinistra si vede a sinistra. */
 export function Table({ S, order, me, size = 300, total = S.players.length, last }) {
   const n = Math.max(total, 2); const mine = Math.max(0, order.indexOf(me)); const r = size / 2; const d = Math.min(68, size * 0.98 * Math.PI / n * 0.6);
@@ -16,17 +25,18 @@ export function Table({ S, order, me, size = 300, total = S.players.length, last
 export function Seats({ app, S }) {
   const { room } = app.ses; const me = room.me.pid; const on = room.online(); const boss = managerOf(S, on); const isBoss = boss === me; const acts = S.seats.acts;
   const order = seatOrder(S); const tapped = acts.filter(a => !a[1]).map(a => a[0]); const last = playerOf(S, tapped[tapped.length - 1]); const mine = order.indexOf(me); const done = seatsDone(S);
-  const [skip, setSkip] = useState(false); const pending = room.pending('tap'); const count = useRef(tapped.length); const vw = Math.min(innerWidth, 460); const size = Math.min(vw - 56, Math.max(200, innerHeight * 0.36)); const w = vw - 44;
+  const [skip, setSkip] = useState(false); const [sort, setSort] = useState(false); const pending = room.pending('tap'); const count = useRef(tapped.length); const vw = Math.min(innerWidth, 460); const size = Math.min(vw - 56, Math.max(200, innerHeight * 0.36)); const w = vw - 44;
   useEffect(() => { if (tapped.length > count.current) { const own = tapped[tapped.length - 1] === me; play('seat', tapped.length - 1); buzz(own ? [30, 40, 90] : 25); } count.current = tapped.length; }, [tapped.length]);
   const bossName = playerOf(S, boss)?.name; const skipped = acts.some(a => a[0] === me && a[1]);
   const canTap = !done && (mine < 0 || skipped) && (tapped.length > 0 || isBoss);
   const tap = e => { if (e.target.closest?.('[data-stop]')) return; if (!canTap || room.pending('tap')) return; buzz(20); app.act('tap', {}, { step: true }); };
+  if (done && sort && isBoss) return html`<${Order} app=${app} S=${S} start=${order} onClose=${() => setSort(false)} />`;
   if (done) {
     const n = order.length; const L = playerOf(S, order[(mine + 1) % n]), R = playerOf(S, order[(mine - 1 + n) % n]);
     return html`<main class="seats ok violet"><div class="seats-top"><p class="over">Guardatevi intorno</p><h1><${Big} t="È GIUSTO COSÌ?" w=${w} s=${32} /></h1><p>${n === 2 ? html`Siete tu e <b>${L.name}</b>.` : html`Alla tua sinistra <b>${L.name}</b>, alla tua destra <b>${R.name}</b>.`}</p></div>
       <${Table} S=${S} order=${order} me=${me} size=${size} />
       ${n > 2 ? html`<div class="lr"><span><${Icon} n="left" s=${20} /><${Name} t=${L.name} w=${112} s=${18} /></span><span><${Name} t=${R.name} w=${112} s=${18} /><${Icon} n="right" s=${20} /></span></div>` : null}
-      <footer class="bar">${isBoss ? html`<${Btn} big icon="check" off=${room.pending('seatOk')} onTap=${() => app.act('seatOk')}>Tutto giusto<//><${Btn} tone="soft" onTap=${() => app.act('seatReset')}>Rifacciamo<//>` : html`<p class="wait"><span><b>${bossName}</b> conferma i posti e si parte</span></p>`}</footer></main>`;
+      <footer class="bar">${isBoss ? html`<${Btn} big icon="check" off=${room.pending('seatOk') || room.pending('seatSort')} onTap=${() => app.act('seatOk')}>Tutto giusto<//><div class="pair-soft"><${Btn} tone="soft" onTap=${() => setSort(true)}>Cambia ordine<//><${Btn} tone="soft" onTap=${() => app.act('seatReset')}>Rifacciamo<//></div>` : html`<p class="wait"><span><b>${bossName}</b> conferma i posti e si parte</span></p>`}</footer></main>`;
   }
   const seated = mine >= 0 && !skipped;
   return html`<main class=${cx('seats violet', seated && 'seated', canTap && 'live', pending && 'press')} style=${{ '--pc': pawnColor(playerOf(S, me)?.pawn), '--pi': pawnInk(playerOf(S, me)?.pawn) }}>

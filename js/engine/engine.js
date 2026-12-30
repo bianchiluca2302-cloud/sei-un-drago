@@ -630,6 +630,13 @@ const COMMANDS = {
     if (s.phase !== 'seats' || !g.isManager(p)) return 'no';
     s.seats.acts = []; s.step++;
   },
+  /** Chi guida il tavolo mette i posti nell'ordine che vuole: o = tutti i giocatori, una volta ciascuno. */
+  seatSort(g, p, a) {
+    const s = g.s;
+    if (s.phase !== 'seats' || !g.isManager(p)) return 'no';
+    if (!seatsDone(s) || !Array.isArray(a.o) || a.o.length !== s.players.length || new Set(a.o).size !== a.o.length || !a.o.every(id => typeof id === 'string' && g.P(id))) return 'stale';
+    s.seats.acts = a.o.map(id => [id, 0]); s.step++;
+  },
   seatOk(g, p) {
     const s = g.s;
     if (s.phase !== 'seats' || !g.isManager(p)) return 'no';

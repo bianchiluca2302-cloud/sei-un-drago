@@ -1,6 +1,6 @@
 // Tabellone 2D: si usa quando WebGL manca. Stessa interfaccia della versione 3D.
-import { PATH, ROWS, COLS, CELLS } from '../engine/board.js';
-import { drawTile, fontsReady } from './tiles.js';
+import { PATH, ROWS, COLS } from '../engine/board.js';
+import { drawPath, fontsReady } from './tiles.js';
 import { slots, crowd } from './slots.js';
 import { asset } from '../version.js';
 import { play } from '../app/sound.js';
@@ -19,7 +19,7 @@ export async function createFlat(host, { onCell, calm = false }) {
   world.style.width = COLS * T + 'px'; world.style.height = ROWS * T + 'px';
   const d = Math.min(2, Math.max(1, devicePixelRatio || 1)); cv.width = COLS * T * d; cv.height = ROWS * T * d;
   const x = cv.getContext('2d'); x.scale(d, d); await fontsReady();
-  CELLS.forEach((_, i) => { const p = at(i); drawTile(x, i, p.x - T / 2 + 2, p.y - T / 2 + 2, T - 4, { flat: true }); });
+  drawPath(x, T);
   const pawns = new Map(); let S = null, who = null, wide = false, top = 130, bottom = 130, die = null;
 
   const place = (id, X, Y, s) => { const p = pawns.get(id); if (!p) return; p.x = X; p.y = Y; p.s = s; p.e.style.transform = `translate(${X - 40}px, ${Y - 66}px) scale(${s})`; p.e.style.zIndex = Math.round(Y); };

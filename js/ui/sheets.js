@@ -48,6 +48,6 @@ function Cell({ i, S, close }) {
 function Rules({ close }) {
   return html`<${Sheet} title="Regole" onClose=${close} class="rules"><div class="how">
     <p>Si parte da START e si sale la spirale fino al nido del drago, alla casella 71. A turno si tira un dado e si fa quello che dice la casella. Vince chi arriva per primo.</p>
-    <ul><li>Dopo di te gioca chi siede alla tua <b>sinistra</b>.</li><li>Quando tocca a te bere, il telefono te lo dice a tutto schermo: bevi e premi <b>Fatto</b>.</li><li>Nessuno è obbligato: acqua e “Passo” valgono sempre.</li><li>Con il tiro esatto, chi supera il nido rimbalza indietro di quanto avanza.</li><li>Casella 65: indietro tutti di uno, ognuno fa la sua casella, poi due minuti di pausa.</li></ul></div>
+    <ul><li>Dopo di te gioca chi siede alla tua <b>sinistra</b>.</li><li>Quando tocca a te bere, il telefono te lo dice a tutto schermo: bevi e premi <b>Ho bevuto</b>.</li><li>Chi non vuole più giocare preme <b>Abbandono</b>: gli altri vanno avanti.</li><li>Con il tiro esatto, chi supera il nido rimbalza indietro di quanto avanza.</li><li>Casella 65: indietro tutti di uno, ognuno fa la sua casella, poi due minuti di pausa.</li></ul></div>
     <h3>Le caselle</h3><ul class="cells">${CELLS.map((c, i) => html`<li key=${i}><${CellMark} i=${i} s=${46} /><span><b>${c.t}</b><small>${c.d}</small></span></li>`)}</ul><//>`;
 }
