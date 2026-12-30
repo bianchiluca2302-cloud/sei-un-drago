@@ -4,6 +4,8 @@ Gioco da tavolo alcolico italiano, multiplayer: ognuno gioca dal proprio telefon
 
 ![Home](docs/home.png)
 
+**Devi continuare il lavoro?** Apri [COSA-DIRE-ALL-AGENTE.md](COSA-DIRE-ALL-AGENTE.md) e copia il messaggio.
+
 ## Provarlo sul PC
 
 Serve Node 22 o più recente e, per le prove nel browser, Google Chrome.

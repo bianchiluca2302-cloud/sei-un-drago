@@ -1,12 +1,13 @@
 # HANDOFF: Sei un drago
 
-## Aggiornamento sul ramo fix/tocchi-2d
+## Aggiornamento dalla richiesta #1 (30 dicembre, dopo le 21:45)
 
-Corretto il passaggio dei tocchi al tabellone 2D. La prova tests/e2e/tocchi.mjs verifica la casella aperta su due telefoni emulati con entrambe le inquadrature.
+- Il sito originale risponde ancora 404. Il fork richiede una sessione web autenticata per creare la copia e configurare Pages. Non è stato pubblicato nulla.
+- Su questo ramo la correzione CSS è in css/style.css e la prova dedicata è tests/e2e/tocchi.mjs. Integrate le istruzioni più recenti di main. Su main resta la versione 4.
+- Ripetuti i test Node con 114 successi su 114. Per i test Chrome è disponibile Playwright Core 1.62.1 locale (il progetto indica 1.66.1). Non considerare il collaudo completo senza i risultati di tocchi, partita e resistenza.
+- La richiesta #2 resta separata e richiede anche mondo.mjs. Nessuna prova fisica eseguita.
 
-Prima di pubblicare eseguire npm test, node tests/e2e/tocchi.mjs, node tests/e2e/partita.mjs, node tests/e2e/resistenza.mjs --animata e npm run release. Non pubblicato. Restano le prove sui telefoni fisici. Le due pubblicazioni precedenti risultavano ancora in coda al controllo.
-
-## Stato precedente
+## Note precedenti
 
 Aggiornato il 30 dicembre 2026, ore 20:50 circa.
 
@@ -55,6 +56,7 @@ Prove della versione 4:
 - Il blocco: dalle 19:57 ogni lavoro resta `queued` senza macchina assegnata. Provati ubuntu-latest, ubuntu-24.04-arm, macos-latest e windows-latest. githubstatus.com segna tutto regolare. Causa sconosciuta: può essere dell'account o di GitHub.
 - In coda sulla versione 4: 52825532804 e 52825537914.
 - La modalità classica di Pages (pubblica dal ramo) è stata provata prima: ferma in coda allo stesso modo, per 15 e 21 minuti.
+- **Strada da provare per prima se è ancora bloccato:** fork sull'account di chi continua, con il suo consenso; nel fork abilitare i workflow dalla scheda Actions, scegliere Settings > Pages > Source: GitHub Actions e avviare `pubblica.yml`. Il gioco usa percorsi relativi, quindi funziona anche a quell'indirizzo. Non ancora provata: serve anche a capire se il blocco riguarda l'account originale.
 - Cambiare le impostazioni del repo spetta al proprietario. Un collaboratore può avviare il workflow oppure pubblicare da un suo fork.
 - Link temporaneo con Cloudflare (`cloudflared tunnel --url`): Luca l'ha autorizzato dal suo PC, ma cinque tentativi hanno dato nomi trycloudflare.com inesistenti nel DNS.
 - L'indirizzo IP in rete locale non va bene: la cifratura del browser richiede https.
