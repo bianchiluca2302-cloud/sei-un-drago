@@ -6,6 +6,12 @@ Aggiunto il recupero in caso di errore durante il disegno 3D e una prova in test
 
 Prima di pubblicare eseguire npm test, node tests/e2e/mondo.mjs, node tests/e2e/partita.mjs, node tests/e2e/resistenza.mjs --animata e npm run release. Nel collaudo GitHub Actions su Linux si usa SwiftShader per la grafica locale. I tempi non sono rappresentativi delle prestazioni su telefono. Non pubblicato. Restano le prove sui telefoni fisici. Le due pubblicazioni precedenti risultavano ancora in coda al controllo.
 
+### Risultati in Chrome su Windows con rete simulata
+
+La suite mondo ha superato 11 prove su 11 con broker simulato. Nessun errore getUniforms osservato. Ripetuti singolarmente i tocchi dopo aver stabilizzato la chiusura dei dialoghi (44 in 3D e 39 in 2D) e il controllo rigoroso delle posizioni dopo 13 interruzioni. Anche il recupero da un errore simulato e la perdita di WebGL sono passati. Le correzioni delle prove di resistenza sono state verificate in 2D, resta da provare la resistenza in 3D.
+
+Il simulatore locale intercetta i WebSocket MQTT solo nei test e non fa parte del gioco. Non sostituisce la partita completa e la resistenza con i broker pubblici, bloccate dalla risoluzione DNS locale. GitHub Pages originale ancora 404 al controllo. Mancano il fork con Pages, i collaudi online e la prova con telefoni fisici. Nessuna nuova versione pubblicata.
+
 ## Stato precedente
 
 Aggiornato il 30 dicembre 2026, ore 20:50 circa.
