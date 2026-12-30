@@ -1,6 +1,6 @@
 # HANDOFF: Sei un drago
 
-Aggiornato il 31 dicembre 2026, dopo il controllo generale. La storia precedente è in `HANDOFF_ARCHIVIO.md`.
+Aggiornato il 31 dicembre 2026, con la versione 7 (tabellone 3D). La storia precedente è in `HANDOFF_ARCHIVIO.md`.
 
 Se la persona dice **"continua"** o **"riprendi"**, parti dal primo dei "Prossimi passi" non ancora fatto.
 
@@ -19,38 +19,30 @@ Richieste di Luca, tutte valide:
 - Ricaricando o uscendo si resta connessi, con tutte le precauzioni utili a un gioco così.
 - Tabellone nello stile di Monopoly GO. Menu nello stile dell'app Playus.
 
-## Stato attuale: versione 6, salvata su GitHub e servita dal link temporaneo
+## Stato attuale: versione 7, online su GitHub Pages e sul link temporaneo
 
-Controllo generale fatto: schermate guardate a 360x640 e 390x844 con 2, 4 e 12 giocatori, caselle provate per tipo. Prove della 6, tutte passate: `npm test` 116 su 116, `ordine`, `tocchi`, `resistenza` 11 su 11, partita intera con rivincita, 0 errori in console.
+Il tabellone 3D è acceso (`WORLD = true`), con la corsia continua e i muri neri. `?2d` nell'indirizzo forza il 2D; senza WebGL, o dopo due errori di disegno, si passa al 2D da soli.
 
-Non provate a schermo (solo lette nel codice): "Cambia ordine" che si chiude e il testo dell'avviso in sospeso.
+Prove, tutte passate:
+- sui broker veri, col 3D prima del cambio di numero: partita intera con rivincita (125 turni, 552 facce del dado, 0 errori in console) e `resistenza --animata` 11 su 11;
+- sulla 7: `npm test` 116 su 116 e `mondo` 11 su 11; dal link pubblico solo la ricarica di tutti insieme;
+- prima del cambio di numero: `tocchi`, `ordine`, giro fotografico con 12 giocatori (rete simulata).
 
-Corretto:
-- "Passo" tolto dal motore (`ok`, `okx`, validatore).
-- Terremoto (65): se chi è di turno abbandona, gli altri finiscono il giro e la pausa resta.
-- In due, chi resta vede perché si torna in lobby.
-- Avviso in sospeso: testo "La partita è andata avanti, ma questo ti restava da bere."
-- "Cambia ordine" si chiude se qualcuno entra o esce; nomi lunghi nella lista non vanno a capo a metà.
-- Bacio a 360x640 con nome lungo: i tasti uscivano dallo schermo.
-- Scelta dei nomi: 4 colonne anche con 4 persone; con tanti giocatori su schermo basso ci stanno tutti.
-- Pedine 2D più in alto e più piccole: la scritta della casella resta leggibile.
+Non provate: telefoni veri (il 3D è stato misurato solo in Chrome sul PC); "Cambia ordine" che si chiude e il testo dell'avviso in sospeso (solo letti nel codice).
 
 | Parte | Stato |
 |---|---|
 | Regole, rete, lobby, posti, rientro, menu | fatto e provato |
-| Correzioni della 6 | fatte e provate |
-| Link temporaneo dal PC di Luca | versione 6 |
-| GitHub Pages | **bloccato**, 404 |
-| Tabellone 3D | non pronto: ramo `tabellone-3d` e richiesta #2 (`fix/recupero-3d`) |
+| Tabellone 3D a corsia | fatto e provato in Chrome |
+| GitHub Pages e link temporaneo | versione 7 |
 | Prova su telefoni veri | nessun esito riferito |
 
-Lasciati apposta: "Preferisco bere" sul bacio; nomi molto larghi tagliati con i puntini nella striscia in alto.
+Lasciati apposta: "Preferisco bere" sul bacio; nomi molto larghi tagliati con i puntini. Visto e non toccato: nel 3D il drago copre in parte la scritta "Sei un drago" e le caselle subito dietro.
 
 ## Prossimi passi
 
-1. Prova con 2 o 3 telefoni veri, iPhone e Android, anche su rete cellulare.
-2. Far partire GitHub Pages (sotto).
-3. Tabellone 3D: portarci anche il percorso a corsia (`drawPath` in `js/gfx/tiles.js` è solo per il 2D). Pubblicarlo solo se passa mondo, partita e resistenza.
+1. Prova con 2 o 3 telefoni veri, iPhone e Android, anche su rete cellulare. Guardare soprattutto se il 3D è fluido; se no, `?2d` o `WORLD = false`.
+2. La richiesta #2 (`fix/recupero-3d`) è ormai dentro `main`: chiudere lei e i rami vecchi solo se Luca lo conferma.
 
 Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.mjs <giocatori>`, poi `python tests/e2e/out/tavole.py <giocatori>`; `tests/e2e/out/due.mjs` prova l'abbandono in due (`SUD_MOCK_MQTT=1`).
 
@@ -59,7 +51,7 @@ Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.
 - **Temporaneo:** https://restaurant-beach-yea-minor.trycloudflare.com/sei-un-drago/ Vive finché sul PC di Luca restano accesi `server.mjs` e `cloudflared`, staccati dalla chat. Cartella `Projects\_build_tmp\drago-pubblico`, numeri dei processi in `processi.txt`. Chiuderli quando Luca dice "chiudi il link".
 - **Aggiornarlo a una versione nuova:** `npm run release`, commit, `git archive --format=zip -o v.zip HEAD index.html sw.js manifest.webmanifest js css vendor assets fonts` e `Expand-Archive -Force` sopra `drago-pubblico\sito`, riavviare **solo** `server.mjs` (tiene i file in memoria). Se si riavvia `cloudflared` l'indirizzo cambia.
 - **Se serve un indirizzo nuovo:** `cloudflared tunnel --config vuoto.yml --no-autoupdate --protocol http2 --url http://127.0.0.1:8791`. Il nome può metterci 5-20 minuti ad attivarsi: non chiuderlo prima.
-- **GitHub Pages:** modalità `workflow`, si avvia con `gh workflow run pubblica.yml -R bianchiluca2302-cloud/sei-un-drago -f macchina=ubuntu-latest`. Dalle 19:57 del 30 dicembre ogni lavoro resta `queued`. In coda ce ne sono due della versione 4: annullarli e rilanciare quando la coda si sblocca.
+- **GitHub Pages:** https://bianchiluca2302-cloud.github.io/sei-un-drago/ Si pubblica a mano: `gh workflow run pubblica.yml -R bianchiluca2302-cloud/sei-un-drago -f macchina=ubuntu-latest`. La coda ferma del 30 dicembre si è sbloccata da sola.
 - `npm run release` va fatto **prima di ogni pubblicazione**, altrimenti i telefoni mescolano file vecchi e nuovi.
 
 ## Dove sta cosa
@@ -67,12 +59,12 @@ Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.
 - `js/engine/`: regole pure (tabellone, effetti, nomi, validatore). `seatSort` riordina i posti.
 - `js/net/`: `transport.js` (MQTT su più broker), `crypto.js`, `room.js` (stanza, arbitro, subentro).
 - `js/app/`: sessione, salvataggio, suoni, regia delle animazioni.
-- `js/ui/`: schermate. `js/gfx/`: pedine, `tiles.js` (caselle e percorso), `flat.js` (2D), `world.js` (3D, spento con `WORLD = false` in `js/main.js`).
+- `js/ui/`: schermate. `js/gfx/`: pedine, `tiles.js` (caselle e percorso), `flat.js` (2D), `world.js` (3D, interruttore `WORLD` in `js/main.js`). La corsia di 2D e 3D nasce dallo stesso `drawPath`; i muri in rilievo sono `wallMesh`.
 
 ## Comandi
 
 - `npm install`, `npm start`, `npm test`
-- `node tests/e2e/partita.mjs [indirizzo]`, `node tests/e2e/resistenza.mjs [solo=nome]`, `node tests/e2e/tocchi.mjs`, `node tests/e2e/ordine.mjs`. Serve Google Chrome. La partita intera dura fino a 10 minuti: lanciarla in background.
+- `node tests/e2e/partita.mjs [indirizzo]`, `node tests/e2e/resistenza.mjs [solo=nome]`, `node tests/e2e/tocchi.mjs`, `node tests/e2e/ordine.mjs`, `node tests/e2e/mondo.mjs` (3D). Serve Google Chrome. La partita intera dura fino a 10 minuti: lanciarla in background.
 - Senza rete: variabile `SUD_MOCK_MQTT=1` (simulatore di Beppe, solo per le prove).
 - `npm run e2e` non funziona: punta a un file che non esiste.
 
@@ -83,7 +75,7 @@ Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.
 
 ## Cosa non ha funzionato
 
-- GitHub Actions: annullare, rilanciare e cambiare tipo di macchina non sblocca la coda.
+- GitHub Actions con lavori fermi in coda: annullare, rilanciare e cambiare macchina non serve, si aspetta (controllare githubstatus.com).
 - Commenti `//` dentro le funzioni scritte su una riga sola (`flat.js`, `director.js`): mangiano il resto della riga. `npm test` non se ne accorge, usare `node --check`.
 - Un test della stanza ("host che cade di continuo", `kills > 5`) è fallito una volta sola, poi 4 giri puliti.
 - Collegamenti Cloudflare chiusi dopo pochi minuti perché "il nome non esiste": bastava aspettare.
