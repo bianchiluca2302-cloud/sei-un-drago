@@ -1,5 +1,16 @@
 # HANDOFF: Sei un drago
 
+## Ripetere la prova con MQTT simulato
+
+In PowerShell, dalla radice del progetto, con le dipendenze installate e Chrome disponibile, eseguire il blocco seguente.
+
+```powershell
+$env:SUD_MOCK_MQTT = '1'
+try { node tests/e2e/tocchi.mjs } finally { Remove-Item Env:SUD_MOCK_MQTT }
+```
+
+Prova superata in Chrome su Windows. Il simulatore è disattivato per impostazione predefinita. Il multiplayer su rete reale resta da verificare. Il fork giusencas3/sei-un-drago esiste ora e ha un ramo gh-pages.
+
 ## Aggiornamento dalla richiesta #1 (30 dicembre, dopo le 21:45)
 
 - Il sito originale risponde ancora 404. Il fork richiede una sessione web autenticata per creare la copia e configurare Pages. Non è stato pubblicato nulla.
