@@ -618,7 +618,7 @@ const COMMANDS = {
     const s = g.s;
     if (s.phase !== 'seats' || !g.isManager(p)) return 'no';
     if (!g.P(a.p) || s.seats.acts.some(x => x[0] === a.p)) return 'ok';
-    s.seats.acts.push([a.p, 1]); s.step++;
+    s.seats.acts.push([a.p, 1]); // il passo non cambia: l'ultimo che ha toccato e' lo stesso, i tocchi in viaggio restano buoni
   },
   seatUndo(g, p) {
     const s = g.s;

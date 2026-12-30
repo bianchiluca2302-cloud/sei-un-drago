@@ -39,7 +39,7 @@ export class Table {
     this.code = await first.page.evaluate(() => window.sud.ses.code);
     await Promise.all(rest.map(async p => { await p.go('#' + this.code); await p.see('.invite'); await p.call(p.name); await p.tap('.btn >> text=Entra'); await p.see('.lobby', 25000); }));
     await this.until('tutti al tavolo', async () => (await first.S()).players.length === names.length);
-    await Promise.all(this.phones.map((p, i) => pawns[i] && p.tap(`[data-pawn=${pawns[i]}]`)));
+    await Promise.all(this.phones.map(async (p, i) => { if (!pawns[i]) return; if (!await p.page.locator('.pawns').count()) await p.tap('[data-tab=pedina]'); await p.tap(`[data-pawn=${pawns[i]}]`); }));
     await this.until('pedine assegnate', async () => (await first.S()).players.every(x => x.pawn || !pawns.length));
   }
   /** Il giro dei posti: ognuno tocca quando vede il nome di chi sta alla sua destra. */
@@ -47,7 +47,7 @@ export class Table {
     if (from) await from.tap('text=Decidiamo i posti'); let prev = null;
     for (const p of order) { await p.see('.seats'); if (prev) await p.see(`.seats.live .bigname >> text="${prev.name}"`); else await p.see('.seats.live'); await p.page.touchscreen.tap(90, 60); await p.see('.seated, .seats.ok'); prev = p; }
   }
-  async start(boss = this.phones[0]) { await boss.tap('text=Tutto giusto, si parte', 15000); for (const p of this.open()) await p.see('.game', 15000); }
+  async start(boss = this.phones[0]) { await boss.tap('text=Tutto giusto', 15000); for (const p of this.open()) await p.see('.game', 15000); }
 
   /** Registra i dadi visti da ogni telefono: lo stesso tiro deve avere lo stesso numero ovunque. */
   async record() {
@@ -81,7 +81,7 @@ export class Phone {
   async press(loc, ms = 8000) {
     const end = Date.now() + ms; let why = 'non trovato'; const l = loc.first();
     while (Date.now() < end) {
-      const at = await l.evaluate(e => { if (e.disabled) return 'disattivato'; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); if (r.width < 2) return 'nascosto'; const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return top && (e.contains(top) || top.contains(e) && top.closest('button,label,input,a') === e.closest('button,label,input,a')) ? [x, y] : 'coperto da ' + (top?.className || top?.tagName); }, null, { timeout: Math.max(50, end - Date.now()) }).catch(e => e.message.split('\n')[0]);
+      const at = await l.evaluate(e => { if (e.disabled) return 'disattivato'; e.scrollIntoView({ block: e.closest('.card-b, dialog') ? 'center' : 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); if (r.width < 2) return 'nascosto'; const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return top && (e.contains(top) || top.contains(e) && top.closest('button,label,input,a') === e.closest('button,label,input,a')) ? [x, y] : 'coperto da ' + (top?.className || top?.tagName); }, null, { timeout: Math.max(50, end - Date.now()) }).catch(e => e.message.split('\n')[0]);
       if (Array.isArray(at)) { await this.page.touchscreen.tap(at[0], at[1]); return; } why = at; await wait(60);
     }
     throw new Error(why);

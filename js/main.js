@@ -13,10 +13,11 @@ import { Seats } from './ui/seats.js';
 import { Game } from './ui/game.js';
 import { Sheets } from './ui/sheets.js';
 import { Btn, useLater } from './ui/kit.js';
+import { paper } from './ui/paper.js';
 import { REFUSED, toastText } from './ui/texts.js';
 import { confetti } from './gfx/confetti.js';
 
-const root = document.getElementById('app'), stage = document.getElementById('stage');
+const root = document.getElementById('app'), stage = document.getElementById('stage'), tint = document.querySelector('meta[name=theme-color]');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const WORLD = false; // il tabellone 3D si accende qui
 const hashCode = () => { const c = onlyCode(decodeURIComponent(location.hash.slice(1))); return isCode(c) ? c : null; };
@@ -31,6 +32,7 @@ class App {
     render(html`<${Root} app=${this} />`, root);
     const S = this.dir?.V; const on = !!S && !!this.ses?.room.member && (S.phase === 'play' || S.phase === 'end') && !this.trouble;
     if (on) this.ensureView(); if (on !== this.staged) { this.staged = on; stage.classList.toggle('on', on); this.view?.show(on); if (on) this.measure(); }
+    const bar = document.querySelector('.ivory') ? '#f5f4ed' : '#6256d4'; if (tint && tint.content !== bar) tint.content = bar;
   }
   toast(text, ms = 3400) { if (!text) return; const t = { id: Math.random(), text }; this.toasts = [...this.toasts.filter(x => x.text !== text).slice(-2), t]; setTimeout(() => { this.toasts = this.toasts.filter(x => x !== t); this.draw(); }, ms); this.draw(); }
   open(k, extra) { this.sheet = { k, ...extra }; this.draw(); }
@@ -118,7 +120,7 @@ class App {
   /** Chi ha scritto il nome e trova la stanza in attesa si siede da solo; il resto lo decide alla porta. */
   atDoor(S) {
     const { room } = this.ses;
-    if (this.claim) { const c = S.claims.find(x => x.id === this.claim.id); if (c && c.ok === 1) { const seat = this.ses.takeSeat(this.claim.target); this.enter(seat.code, seat); this.ses.keep = true; this.toast('Bentornato al tuo posto'.replace('Bentornato', 'Eccoti')); return; } if (c && c.ok === 0) { this.claim = null; this.toast('Il capotavola non ha confermato'); } }
+    if (this.claim) { const c = S.claims.find(x => x.id === this.claim.id); if (c && c.ok === 1) { const seat = this.ses.takeSeat(this.claim.target); this.enter(seat.code, seat); this.ses.keep = true; this.toast('Eccoti al tuo posto'); return; } if (c && c.ok === 0) { this.claim = null; this.toast('Il capotavola non ha confermato'); } }
     if (!room.member && this.wantJoin && !this.gate && !this.claim && (S.phase === 'lobby' || S.phase === 'seats') && !room.pending('join')) this.act('join', { name: this.wantJoin });
     if (room.member) { this.wantJoin = null; this.gate = null; this.claim = null; if (disk.get('last') !== this.ses.code) this.ses.persist(); }
   }
@@ -131,7 +133,7 @@ class App {
   answer({ k, code }) {
     const fine = code === 'ok' || code === 'dup';
     if (k === 'pawn') { this.wish = null; if (code === 'taken') { play('no'); buzz([30, 40, 30]); this.toast(REFUSED.taken); } return; }
-    if (k === 'join' && !fine) { this.gate = { code }; this.wantJoin = null; if (code === 'gone') { const c = this.ses.code; this.ses.forget(); this.enter(c, null, { waiting: 'Cerco il tavolo', wantJoin: this.name }); return; } if (code !== 'name') this.toast(code === 'where' ? 'Quella persona si è alzata: riscegli il posto' : REFUSED[code]); return; }
+    if (k === 'join' && !fine) { this.gate = { code }; this.wantJoin = null; if (code === 'gone') { const c = this.ses.code; this.ses.forget(); this.enter(c, null, { waiting: 'Cerco il tavolo', wantJoin: this.name }); return; } if (code !== 'name' && code !== 'full') this.toast(code === 'where' ? 'Quella persona si è alzata: riscegli il posto' : REFUSED[code]); return; }
     if (k === 'claim' && !fine) { this.claim = null; this.toast(code === 'online' ? 'Quel telefono è ancora collegato' : code === 'busy' ? 'Troppe richieste insieme: riprova tra poco' : 'Posto non più disponibile'); return; }
     if (k === 'tap' && (code === 'late' || code === 'wait')) { play('no'); buzz([30, 50, 30]); this.toast(REFUSED[code], 4200); return; }
     if (k === 'rename' && !fine) { this.toast(REFUSED[code]); return; }
@@ -170,8 +172,8 @@ function Root({ app }) {
   const live = app.ses && S && !app.leaving && !app.trouble;
   return html`${main}
     ${live && html`<${Net} key=${app.ses.pid} app=${app} />`}
-    ${live && room.member && html`<${Sheets} key=${app.sheet ? app.sheet.k + (app.sheet.i ?? '') : ''} app=${app} S=${S} />`}
-    ${app.inactive && html`<div class="alert sleep" role="alertdialog" aria-label="Partita aperta altrove"><div class="alert-in"><h2>La partita è aperta in un’altra scheda</h2><p class="al-why">Si gioca da una sola alla volta, per non fare confusione con i tocchi.</p><${Btn} big tone="cream" onTap=${() => location.reload()}>Gioca qui<//></div></div>`}
+    ${(live && room.member || app.sheet?.k === 'rules') && html`<${Sheets} key=${app.sheet ? app.sheet.k + (app.sheet.i ?? '') : ''} app=${app} S=${S} />`}
+    ${app.inactive && html`<div class="alert sleep" role="alertdialog" aria-label="Partita aperta altrove"><div class="alert-in"><h2>La partita è aperta in un’altra scheda</h2><p class="al-why">Si gioca da una sola alla volta, per non fare confusione con i tocchi.</p><${Btn} big onTap=${() => location.reload()}>Gioca qui<//></div></div>`}
     <div class="toasts" role="status" aria-live="polite">${app.toasts.map(t => html`<div key=${t.id} class="toast">${t.text}</div>`)}</div>`;
 }
 
@@ -187,6 +189,6 @@ addEventListener('storage', e => app.ses?.onStorage(e));
 addEventListener('hashchange', () => { const c = hashCode(); if (!c || c === app.ses?.code) return; if (app.ses) { app.ses.persist(); location.reload(); } else { app.invite = c; app.draw(); } });
 addEventListener('resize', () => { app.view?.resize(); app.measure(); app.draw(); });
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
-document.fonts?.ready.then(() => app.draw());
-app.start();
+document.fonts?.ready.then(() => app.draw()); document.fonts?.addEventListener?.('loadingdone', () => app.draw());
+paper(); app.start();
 if ('serviceWorker' in navigator && document.querySelector('script[type=importmap]') && !/[?&]nosw/.test(location.search)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

@@ -85,6 +85,8 @@ test('giro dei posti: ricomincia, salta gli assenti in fondo, chi torna riprende
   t = send(t, NEW, 'join', { name: 'Nuovo' }); assert.ok(playerOf(t, NEW).pawn); assert.ok(!seatsDone(t));
   t = send(t, D, 'leave'); t = send(t, C, 'tap'); assert.ok(!seatsDone(t)); t = send(t, NEW, 'tap'); assert.ok(seatsDone(t));
   t = send(t, A, 'lobby'); assert.equal(t.phase, 'lobby');
+  // il capotavola salta D mentre B sta toccando: il nome sullo schermo di B non e' cambiato, il suo tocco vale
+  let u = send(send(lobby(4), A, 'seats'), A, 'tap'); const seen = u.step; u = send(u, A, 'seatSkip', { p: D }); u = send(u, B, 'tap', {}, { st: seen }); assert.deepEqual(seatOrder(u), [A, B, D]);
 });
 test('arrivo a partita iniziata: si siede accanto a chi dice, parte da START', () => {
   let s = started(3);

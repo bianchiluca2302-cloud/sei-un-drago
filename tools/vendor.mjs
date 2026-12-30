@@ -13,6 +13,7 @@ const LIB = [
   ['qrcode-generator', 'dist/qrcode.mjs', v => `qrcode-${v}.js`, 'MIT', null],
 ];
 const FONT = [
+  ['@fontsource-variable/unbounded', 'unbounded-latin-wght-normal.woff2', 'Unbounded'],
   ['@fontsource/titan-one', 'titan-one-latin-400-normal.woff2', 'Titan One'],
   ['@fontsource/titan-one', 'titan-one-latin-ext-400-normal.woff2', 'Titan One'],
   ['@fontsource-variable/nunito', 'nunito-latin-wght-normal.woff2', 'Nunito'],
