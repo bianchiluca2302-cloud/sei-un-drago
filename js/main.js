@@ -19,19 +19,19 @@ import { confetti } from './gfx/confetti.js';
 
 const root = document.getElementById('app'), stage = document.getElementById('stage'), tint = document.querySelector('meta[name=theme-color]');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const WORLD = false; // il tabellone 3D si accende qui
+const WORLD = true; // false = solo tabellone 2D (oppure ?2d nell'indirizzo)
 const hashCode = () => { const c = onlyCode(decodeURIComponent(location.hash.slice(1))); return isCode(c) ? c : null; };
 const quiet = () => ({ sheet: null, trouble: null, waiting: null, gate: null, claim: null, wish: null, inactive: false, wide: false, wantJoin: null, creating: null, rolling: -1, doneExtra: new Set(), asked: new Set(), cheered: false });
 
 class App {
-  constructor() { Object.assign(this, quiet(), { name: disk.get('name', '') || '', ses: null, dir: null, view: null, invite: null, back: null, newer: false, toasts: [], tick: 0 }); }
+  constructor() { Object.assign(this, quiet(), { name: disk.get('name', '') || '', ses: null, dir: null, view: null, invite: null, back: null, newer: false, toasts: [], tick: 0, lost: 0 }); }
 
   // ---------------------------------------------------------------- disegno
   draw() { if (this.tick) return; this.tick = 1; const go = () => { if (!this.tick) return; this.tick = 0; this.paint(); }; requestAnimationFrame(go); setTimeout(go, 120); }
   paint() {
     render(html`<${Root} app=${this} />`, root);
     const S = this.dir?.V; const on = !!S && !!this.ses?.room.member && (S.phase === 'play' || S.phase === 'end') && !this.trouble;
-    if (on) this.ensureView(); if (on !== this.staged) { this.staged = on; stage.classList.toggle('on', on); this.view?.show(on); if (on) this.measure(); }
+    if (on || S?.phase === 'seats' && this.ses?.room.member) this.ensureView(); if (on !== this.staged) { this.staged = on; stage.classList.toggle('on', on); this.view?.show(on); if (on) this.measure(); }
     const bar = document.querySelector('.ivory') ? '#f5f4ed' : '#6256d4'; if (tint && tint.content !== bar) tint.content = bar;
   }
   toast(text, ms = 3400) { if (!text) return; const t = { id: Math.random(), text }; this.toasts = [...this.toasts.filter(x => x.text !== text).slice(-2), t]; setTimeout(() => { this.toasts = this.toasts.filter(x => x !== t); this.draw(); }, ms); this.draw(); }
@@ -143,13 +143,19 @@ class App {
   // ---------------------------------------------------------------- tabellone
   changed() { if (this.dir?.idle && this.rolling >= 0 && this.dir.V.step !== this.rolling) this.rolling = -1; if (this.dir?.cur?.k === 'win' && !this.cheered) { this.cheered = true; confetti(document.body, { calm: calm.matches }); } this.draw(); }
   async ensureView() {
-    if (this.view || this.making) return; this.making = true; const opt = { calm: calm.matches, onCell: i => { play('tap'); this.open('cell', { i }); } };
+    if (this.view || this.making) return; this.making = true; const opt = { calm: calm.matches, me: this.ses?.pid, onCell: i => { play('tap'); this.open('cell', { i }); } };
     try { if (!WORLD || /[?&]2d/.test(location.search)) throw new Error('richiesto'); const m = await import('./gfx/world.js'); this.view = await m.createWorld(stage, opt); }
     catch (err) { console.info('Tabellone 2D:', err.message); stage.textContent = ''; const m = await import('./gfx/flat.js'); this.view = await m.createFlat(stage, opt); }
     this.view.onLost = () => this.fallback(opt); this.useView();
   }
-  async fallback(opt) { try { this.view.dispose(); } catch { /* ok */ } stage.textContent = ''; const m = await import('./gfx/flat.js'); this.view = await m.createFlat(stage, opt); this.useView(); }
-  useView() { this.making = false; this.view.show(!!this.staged); this.measure(); if (this.dir) { this.dir.view = this.view; if (this.dir.S) this.dir.jump(this.dir.S); } this.view.overview(this.wide); stage.classList.add('ready'); this.draw(); }
+  /** La grafica 3D puo' sparire (memoria, telefono bloccato a lungo): si ricrea una volta, poi si passa al 2D. */
+  async fallback(opt) {
+    const old = this.view; if (!old || this.making) return; this.making = true; this.view = null; if (this.dir) this.dir.view = null; try { old.dispose(); } catch { /* ok */ } stage.textContent = '';
+    try { if (this.lost++) throw new Error('grafica persa due volte'); await new Promise(r => setTimeout(r, 400)); const m = await import('./gfx/world.js'); this.view = await m.createWorld(stage, opt); }
+    catch (err) { console.info('Tabellone 2D:', err.message); stage.textContent = ''; const m = await import('./gfx/flat.js'); this.view = await m.createFlat(stage, opt); }
+    this.view.onLost = () => this.fallback(opt); this.useView();
+  }
+  useView() { this.making = false; this.view.me = this.ses?.pid; this.view.show(!!this.staged); this.measure(); if (this.dir) { this.dir.view = this.view; if (this.dir.S) this.dir.jump(this.dir.S); } this.view.overview(this.wide); stage.classList.add('ready'); this.draw(); }
   /** La parte di tabellone in vista sta tra la striscia dei giocatori e la carta: la camera inquadra quella. */
   measure() { requestAnimationFrame(() => { const t = document.querySelector('.top')?.getBoundingClientRect().bottom || 120; this.view?.insets(t, Math.min(innerHeight * 0.56, Math.max(104, this.low || 0) + 14)); }); }
   inset(h) { if (Math.abs(h - (this.low || 0)) > 8) { this.low = h; this.measure(); } }

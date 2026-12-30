@@ -80,14 +80,15 @@ export function drawTile(ctx, i, x, y, s, { bare = false } = {}) {
 }
 const GOAL_CELL = CELLS.length - 1;
 
-const WALL = '#0b0a0d';
+export const WALL = '#0b0a0d';
+/** Verso dove si apre la casella i: l, r, t, b (in alto = y che cresce). */
+export function toward(i, j) { const a = PATH[i], b = PATH[j]; return !b ? '' : b.x > a.x ? 'r' : b.x < a.x ? 'l' : b.y > a.y ? 't' : 'b'; }
 /**
  * Il percorso come una corsia sola: le caselle che si seguono si toccano, tra una corsia e l'altra c'e' un muro nero.
  * T = lato della cella sul foglio, wall = mezzo spessore del muro.
  */
 export function drawPath(ctx, T, wall = T * 0.085) {
   const box = i => { const p = PATH[i]; return { x: p.x * T, y: (ROWS - 1 - p.y) * T }; };
-  const toward = (i, j) => { const a = PATH[i], b = PATH[j]; return !b ? '' : b.x > a.x ? 'r' : b.x < a.x ? 'l' : b.y > a.y ? 't' : 'b'; };
   ctx.fillStyle = WALL; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   for (let i = 0; i < CELLS.length; i++) {
     const { x, y } = box(i), col = COLORS[CELLS[i].g]; const open = toward(i, i - 1) + toward(i, i + 1); const w = k => (open.includes(k) ? 0 : wall);
@@ -118,12 +119,3 @@ export function mix(a, b, t) {
 
 /** Il carattere va caricato prima di disegnare, altrimenti le etichette escono col font di riserva. */
 export const fontsReady = () => (document.fonts ? Promise.race([document.fonts.load('40px "Titan One"', 'ABC×À'), new Promise(r => setTimeout(r, 3000))]) : Promise.resolve()).catch(() => {});
-
-/** Atlante 9x8 di tutte le caselle. */
-export function makeAtlas(cell = 224) {
-  const cv = document.createElement('canvas');
-  cv.width = 9 * cell; cv.height = 8 * cell;
-  const ctx = cv.getContext('2d');
-  for (let i = 0; i < CELLS.length; i++) drawTile(ctx, i, (i % 9) * cell, Math.floor(i / 9) * cell, cell);
-  return cv;
-}

@@ -41,7 +41,7 @@ export async function createFlat(host, { onCell, calm = false }) {
 
   root.addEventListener('click', e => { const r = world.getBoundingClientRect(), k = r.width / (COLS * T); const X = Math.floor((e.clientX - r.left) / k / T), Y = ROWS - 1 - Math.floor((e.clientY - r.top) / k / T); const i = PATH.findIndex(p => p.x === X && p.y === Y); if (i >= 0) onCell(i); });
   const api = {
-    kind: 'flat',
+    kind: 'flat', where(i) { const r = world.getBoundingClientRect(), k = r.width / (COLS * T), p = at(i); return { x: r.left + p.x * k, y: r.top + p.y * k }; },
     setState(s) { S = s; for (const p of s.players) if (pawns.has(p.id)) pawns.get(p.id).pos = p.pos; who = s.win || s.turn; api.sync(s); look(0); },
     sync(s) {
       S = s; const ids = new Set(s.players.map(p => p.id)); for (const [id, p] of pawns) if (!ids.has(id)) { p.e.remove(); pawns.delete(id); }
@@ -52,7 +52,7 @@ export async function createFlat(host, { onCell, calm = false }) {
     async walk(id, f, t) { who = id; const p = pawns.get(id); if (!p) return; const dir = t > f ? 1 : -1; let n = 0; for (let i = f; i !== t;) { i += dir; p.pos = i; await move(id, ...spot(id, i), calm ? 60 : 230, 34); play('step', n++); } settle(); await sleep(180); },
     async fly(id, f, t) { who = id; const p = pawns.get(id); if (!p) return; play('fly'); p.pos = t; await move(id, ...spot(id, t), calm ? 60 : 800, 150); play('land'); settle(); await sleep(220); },
     spin() { const c = cube(); c.classList.add('show'); c.turns += 2; c.c.style.transition = 'transform 1.6s linear'; c.c.style.transform = `rotateX(${c.turns * 360 + 140}deg) rotateY(${c.turns * 360 + 220}deg)`; },
-    async roll(v) { const c = cube(); c.classList.add('show'); const [, rx, ry] = FACES.find(f => f[0] === v); c.turns += 2; c.c.style.transition = `transform ${calm ? 0 : 950}ms cubic-bezier(.2,.8,.3,1.05)`; c.c.style.transform = `rotateX(${c.turns * 360 + rx}deg) rotateY(${c.turns * 360 + ry}deg)`; if (!calm) { await sleep(520); play('knock'); await sleep(300); play('knock', 1); await sleep(180); } await sleep(650); c.classList.remove('show'); },
+    async roll(v, id, rest) { const c = cube(); c.classList.add('show'); const [, rx, ry] = FACES.find(f => f[0] === v); c.turns += 2; c.c.style.transition = `transform ${calm ? 0 : 950}ms cubic-bezier(.2,.8,.3,1.05)`; c.c.style.transform = `rotateX(${c.turns * 360 + rx}deg) rotateY(${c.turns * 360 + ry}deg)`; if (!calm) { await sleep(520); play('knock'); await sleep(300); play('knock', 1); await sleep(180); } rest?.(); await sleep(650); c.classList.remove('show'); },
     async win(id) { who = id; wide = false; look(700); await sleep(1400); },
     overview(b) { wide = b; look(); }, dim() {}, quake() { if (!calm) root.animate([0, -7, 6, -5, 4, 0].map(v => ({ transform: `translateX(${v}px)` })), { duration: 520 }); },
     insets(a, b) { top = a; bottom = b; look(200); }, show(b) { root.style.display = b ? '' : 'none'; if (b) look(0); }, resize() { look(0); }, dispose() { root.remove(); },
