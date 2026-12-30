@@ -118,7 +118,22 @@ export async function createWorld(host, { onCell, calm = false, me = null }) {
     const p = pawns.get(id); if (!p || winner || wide && !active) { e.style.opacity = 0; return null; } const text = id === me ? 'Tu' : S.players.find(q => q.id === id)?.name || ''; if (e.textContent !== text) e.textContent = text;
     O.set(p.x, p.y + p.s * 1.12, p.z).project(camera); const x = (O.x + 1) / 2 * W, w = text.length * 5 + 14; let y = (1 - O.y) / 2 * H; if (other && Math.abs(x - other.x) < w + other.w && Math.abs(y - other.y) < 27) y = other.y - 28; e.style.opacity = x < 6 || x > W - 6 || y < top + 14 || y > H - 20 ? 0 : 1; e.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; return { x, y, w };
   }
+  let recovering = false;
+  function recover(error) {
+    if (dead || recovering) return;
+    recovering = true;
+    cancelAnimationFrame(raf);
+    raf = 0;
+    if (error) console.warn('Ripristino del tabellone 3D', error);
+    api.onLost?.();
+  }
   function tick(now) {
+    if (dead || recovering) return;
+    if (gl.isContextLost()) return recover();
+    try { updateFrame(now); }
+    catch (error) { recover(error); }
+  }
+  function updateFrame(now) {
     raf = 0; if (dead || !shown || asleep || dimmed >= 2 || gl.isContextLost()) return; raf = requestAnimationFrame(tick); const gap = now < hot || anims.size ? 0 : dimmed || calm ? 90 : 40; if (last && now - last < gap - 4) return;
     const dt = last ? Math.min(0.06, (now - last) / 1000) : 0.016; const busy = frame(now, dt); if (busy) hot = Math.max(hot, now + 60);
     // se il telefono non ce la fa si abbassa la definizione, poi si rinuncia alle ombre
@@ -131,7 +146,7 @@ export async function createWorld(host, { onCell, calm = false, me = null }) {
   canvas.addEventListener('pointermove', e => { if (!down || !e.isPrimary || wide || winner) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (!down.far && Math.hypot(dx, dy) < 9) return; down.far = true; const p = pawns.get(who); if (!p) return; const hx = COLS / 2 + Math.abs(p.x), hz = ROWS / 2 + Math.abs(p.z); pan.x = clamp(down.px - dx / eye.ppu, -hx, hx); pan.z = clamp(down.pz - dy / eye.ppu / Math.sin(eye.el), -hz, hz); aim(); });
   const up = e => { const d = down; down = null; if (!d || d.far || e.type === 'pointercancel' || performance.now() - d.t > 700) return; const r = canvas.getBoundingClientRect(); const a = new THREE.Vector3((e.clientX - r.left) / W * 2 - 1, 1 - (e.clientY - r.top) / H * 2, 0.5).unproject(camera).sub(camera.position); let best = -1, near = 1e9; for (let i = 0; i <= GOAL; i++) { const c = cell(i), t = (c.y - camera.position.y) / a.y, x = camera.position.x + a.x * t, z = camera.position.z + a.z * t; if (t > 0 && t < near && Math.abs(x - c.x) < 0.5 && Math.abs(z - c.z) < 0.5) { near = t; best = i; } } if (best >= 0) onCell(best); };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!dead) api.onLost?.(); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); recover(); });
 
   // ---------------------------------------------------------------- dado
   const faceUp = v => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...SIDES[v]), UP);
@@ -176,7 +191,15 @@ export async function createWorld(host, { onCell, calm = false, me = null }) {
     /** Per le prove: dove si vede una casella sullo schermo, e se le pedine sono al loro posto. */
     where(i) { const c = cell(i); O.set(c.x, c.y, c.z).project(camera); return { x: (O.x + 1) / 2 * W, y: (1 - O.y) / 2 * H }; },
     stats() { const N = Object.keys(SIDES).map(n => [n, new THREE.Vector3(...SIDES[n]).applyQuaternion(die.quaternion).y]).sort((a, b) => b[1] - a[1])[0]; return { dado: +N[0], dritto: N[1] > 0.999, posti: Object.fromEntries([...pawns].map(([id, p]) => { const o = spot(id, p.pos); return [id, Math.hypot(o.x - p.x, o.z - p.z, o.y - p.y) < 0.02 ? p.pos : `${p.pos}?`]; })), ...renderer.info.render, geometrie: renderer.info.memory.geometries, texture: renderer.info.memory.textures, passo: steps[gear] || 0, ms: Math.round(slow * 10) / 10 }; },
-    dispose() { dead = true; cancelAnimationFrame(raf); cut(); scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); scene.environment?.dispose(); renderer.dispose(); canvas.remove(); tags.forEach(e => e.remove()); host.classList.remove('lit'); },
+    dispose() { if (dead) return; dead = true; era++; cancelAnimationFrame(raf); cut(); scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); scene.environment?.dispose(); renderer.dispose(); canvas.remove(); tags.forEach(e => e.remove()); host.classList.remove('lit'); },
   };
-  drawTiles(0); drawSparks(0); api.resize(); await breathe(); renderer.compile(scene, camera); await breathe(); return api;
+  try {
+    drawTiles(0); drawSparks(0); api.resize(); await breathe();
+    renderer.compile(scene, camera); await breathe();
+    if (recovering || gl.isContextLost()) throw new Error('WebGL perso durante la preparazione');
+    return api;
+  } catch (error) {
+    try { api.dispose(); } catch { /* La vista 2D ripulisce il contenitore. */ }
+    throw error;
+  }
 }

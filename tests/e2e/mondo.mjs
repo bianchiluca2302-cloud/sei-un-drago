@@ -34,6 +34,28 @@ await prova('stato che salta a meta di un movimento', { names: ['Marco', 'Giulia
   for (let k = 0; k < 14; k++) { const v = k % 2 ? b : c; const seen = await v.page.waitForFunction(() => ['walk', 'die', 'fly'].includes(window.sud.dir.cur?.k), null, { timeout: 30000 }).then(() => 1).catch(() => 0); if (!seen) break; await wait(120 + k * 70); const mid = await v.page.evaluate(() => { const d = window.sud.dir, k = d.cur?.k; d.jump(d.S); return k; }); if (mid) cuts++; await wait(900); }
   for (const p of t.phones) p.auto(false); for (const p of t.phones) await t.until(`pedine al loro posto su ${p.name}`, async () => (await p.page.evaluate(() => window.sud.dir.idle)) && await right(p), 20000); return `${cuts} salti`;
 });
+await prova('errore durante il rendering', {}, async (t, a) => {
+  await ready(a);
+  const failFrame = () => a.page.evaluate(() => {
+    const gl = document.querySelector('#stage canvas').getContext('webgl2');
+    window.__vecchia = window.sud.view;
+    const original = gl.drawElements;
+    gl.drawElements = function () {
+      gl.drawElements = original;
+      throw new Error('Errore di rendering simulato');
+    };
+  });
+  await failFrame();
+  await a.page.waitForFunction(() => window.sud.view && window.sud.view !== window.__vecchia, null, { timeout: 15000 });
+  await ready(a);
+  check(await right(a) === true, 'posizioni ripristinate dopo errore di disegno');
+  await failFrame();
+  await ready(a, 'flat', 15000);
+  const expected = line => line.includes('Ripristino del tabellone 3D') && line.includes('Errore di rendering simulato');
+  check(t.errors.filter(expected).length === 2, 'entrambi gli errori simulati intercettati');
+  t.errors = t.errors.filter(line => !expected(line));
+  await roll(t, a);
+});
 await prova('grafica persa', {}, async (t, a, b) => {
   await ready(a); const lose = () => a.page.evaluate(() => { document.querySelector('#stage canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); }); const old = await a.page.evaluate(() => (window.__vecchia = window.sud.view, 1));
   await lose(); await a.page.waitForFunction(() => window.sud.view && window.sud.view !== window.__vecchia, null, { timeout: 15000 }); await ready(a); check(old && await right(a) === true, 'pedine al loro posto dopo la prima'); await a.shot(`${out}/persa-1.png`); await roll(t, a); await wait(6000);
