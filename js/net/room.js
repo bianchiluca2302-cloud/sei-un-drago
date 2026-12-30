@@ -18,6 +18,7 @@ const CMD_MAX_AGE = 15 * 60000;
 const JOIN_SKEW_MS = 180000;
 const SEEN_MAX = 800;
 const SPARE_EPOCHS = 2000;
+const SUCCESSORS = 64;
 
 const vCmp = (a, b) => a[0] - b[0] || a[1] - b[1];
 const ver = s => s ? [s.term, s.rev] : [-1, -1];
@@ -25,10 +26,13 @@ const ver = s => s ? [s.term, s.rev] : [-1, -1];
 /**
  * Un incarico dura almeno un secondo, quindi il term non puo' correre piu' dell'eta' della stanza. Un valore
  * gonfiato viene ignorato; chi rientra dopo ore non ha problemi, perche' il confronto e' con l'eta' e non con
- * l'ultimo valore visto.
+ * l'ultimo valore visto. I successori immediati del term che si ha gia' (known) passano sempre: anche uno
+ * stato arrivato proprio al limite puo' quindi avere un arbitro dopo di lui.
  */
-export function plausibleTerm(term, born, now = Date.now()) {
-  return Number.isInteger(term) && term >= 0 && Math.floor(term / 16) <= SPARE_EPOCHS + Math.min(Math.max(0, now - born), 48 * 3600e3) / 1000;
+export function plausibleTerm(term, born, now = Date.now(), known = -1, spare = SPARE_EPOCHS) {
+  if (!Number.isSafeInteger(term) || term < 0) return false;
+  const epoch = Math.floor(term / 16);
+  return epoch <= spare + Math.min(Math.max(0, now - born), 48 * 3600e3) / 1000 || (known >= 0 && epoch <= Math.floor(known / 16) + SUCCESSORS);
 }
 
 export class Room {
@@ -51,6 +55,8 @@ export class Room {
     this.holdUntil = 0;
     this.maxTerm = state ? state.term : 0;
     this.offset = 0;
+    this.clock = null;
+    this.told = 0;
     this.lastHb = 0; this.lastPub = 0; this.lastPush = 0; this.lastTick = 0;
     this.counter = 0;
     this.pubTimer = null;
@@ -217,20 +223,26 @@ export class Room {
     if (this.seen.has(key)) return;
     const m = await this.codec.open(ch, bytes);
     if (!m || this.closed) return;                 // illeggibile: non si segna nulla, la copia buona passera'
+    if (m.newer) return this.tellNewer({ proto: m.newer }); // non e' autenticato: solo un cenno, mai tra i doppioni
     if (this.seen.has(key)) return;                // aperta nel frattempo da un altro broker
     this.seen.set(key, 1);
     if (this.seen.size > SEEN_MAX) this.seen.delete(this.seen.keys().next().value);
-    if (m.newer) return this.on('newer', { proto: m.newer });
     try { this.handle(ch, m, info || {}); } catch (err) { this.onError(err); } // un messaggio storto si butta, la partita no
   }
+
+  /** Un cenno solo, che non tocca la partita. */
+  tellNewer(d) { const k = d.build || 1; if (k > this.told) { this.told = k; this.on('newer', d); } }
 
   handle(ch, m, info) {
     if (m.i === this.me.sid) return; // eco dei propri messaggi
     if (ch === 's' && m.t === 'st') {
       if (!validState(m.s) || m.s.code !== this.code) return;
-      if (!plausibleTerm(m.s.term, m.s.born)) return;
-      if (!info.retained) { this.sawLive = true; if (m.h && Number.isFinite(m.n) && Math.abs(m.n - Date.now()) < 864e5) this.newOffset = m.n - Date.now(); }
-      this.adopt(m.s, info);
+      // La data di nascita non cambia mai, nemmeno con la rivincita: quella del messaggio vale solo la prima volta.
+      if (this.S && m.s.born !== this.S.born) return;
+      if (!plausibleTerm(m.s.term, m.s.born, Date.now(), this.S ? this.S.term : -1)) return;
+      if (!info.retained) this.sawLive = true;
+      const live = !info.retained && m.h && Number.isFinite(m.n) && Math.abs(m.n - Date.now()) < 864e5;
+      this.adopt(m.s, { ...info, clock: live ? m.n : undefined });
       return;
     }
     if (ch !== 'm' || !isId(m.i)) return;
@@ -252,12 +264,13 @@ export class Room {
     if (!Array.isArray(m.v) || !Number.isInteger(m.c)) return;
     if (m.c <= p.c) return; // battito vecchio arrivato tardi
     const fresh = !this.peerAlive(p, now) || p.last === 0;
-    // Una versione impossibile non conta: resta la presenza, non il numero.
-    const sane = Number.isInteger(m.v[1]) && (m.v[0] === -1 || plausibleTerm(m.v[0], this.S ? this.S.born : this.startedAt - 48 * 3600e3));
+    // Una versione impossibile non conta: resta la presenza, non il numero. Qui il limite e' piu' stretto che per
+    // gli stati, cosi' l'incarico che ne tiene conto resta accettabile per tutti.
+    const sane = Number.isInteger(m.v[1]) && (m.v[0] === -1 || plausibleTerm(m.v[0], this.S ? this.S.born : this.startedAt - 48 * 3600e3, now, this.S ? this.S.term : -1, SPARE_EPOCHS / 2));
     Object.assign(p, { p: m.p, c: m.c, last: now, bye: false, v: sane ? [m.v[0], m.v[1]] : [-1, -1], h: sane && m.h ? 1 : 0 });
     p.hiddenAt = m.w ? 0 : (p.hiddenAt || now);
     if (sane) this.maxTerm = Math.max(this.maxTerm, m.v[0]);
-    if (Number.isInteger(m.a) && m.a > this.build) this.on('newer', { build: m.a });
+    if (Number.isSafeInteger(m.a) && m.a > this.build) this.tellNewer({ build: m.a });
     if (m.q || fresh) { p.askedAt = now; if (this.isHost && vCmp(p.v, ver(this.S)) < 0) this.publishSoon(); if (fresh) this.lastHb = Math.min(this.lastHb, now - HB_MS + 150); }
     this.emitPresence();
   }
@@ -274,12 +287,16 @@ export class Room {
   }
 
   adopt(s, info = {}) {
-    if (this.newOffset !== undefined && !this.isHost) this.offset = this.newOffset;
-    this.maxTerm = Math.max(this.maxTerm, s.term);
-    if (vCmp(ver(s), ver(this.S)) <= 0) return;
+    const cmp = vCmp(ver(s), ver(this.S));
+    if (cmp < 0) return; // uno stato superato non sposta nulla: ne' orologio, ne' scadenze
     const old = this.S;
-    if (this.isHost && s.term > old.term) { this.role = 'guest'; clearTimeout(this.pubTimer); this.pubTimer = null; }
-    else if (this.isHost) return;
+    if (this.isHost) {
+      if (s.term === old.term) return;
+      this.role = 'guest'; clearTimeout(this.pubTimer); this.pubTimer = null;
+    }
+    this.syncClock(s.term, info.clock);
+    if (cmp === 0) return;
+    this.maxTerm = Math.max(this.maxTerm, s.term);
     this.S = s;
     this.store.save(s);
     if (old && old.term !== s.term) this.requeue();
@@ -289,12 +306,22 @@ export class Room {
     this.emitPresence();
   }
 
+  /** Orologio dell'arbitro: solo dai suoi messaggi dal vivo, e mai all'indietro nello stesso incarico. */
+  syncClock(term, n) {
+    if (n === undefined || (this.clock && this.clock.term === term && n <= this.clock.n)) return;
+    this.clock = { term, n };
+    this.offset = n - Date.now();
+  }
+
   // ------------------------------------------------------------ comandi
 
-  /** Un'azione di questo telefono. Se e' legata al passo corrente ne porta il numero. */
+  /**
+   * Un'azione di questo telefono. step: true la lega al passo corrente, un numero al passo che era sullo schermo
+   * quando il dito ha toccato (lo stato vero puo' essere gia' piu' avanti dell'animazione).
+   */
   act(k, a = {}, { step = false } = {}) {
     const cmd = { id: rid('c'), p: this.me.pid, k, a };
-    if (step) cmd.st = this.S ? this.S.step : 0;
+    if (step !== false) cmd.st = step === true ? (this.S ? this.S.step : 0) : step;
     this.outbox.push({ cmd, at: Date.now(), sent: 0 });
     this.store.outbox(this.outbox);
     this.flush();
@@ -415,7 +442,7 @@ export class Room {
     const s = takeover(this.S);
     this.vault = {};
     if (s.ph && s.ph.until) s.ph.until -= this.offset;
-    this.offset = 0; this.newOffset = undefined;
+    this.offset = 0; this.clock = null;
     const old = this.S;
     Object.assign(s, { term, rev: 0, host: this.me.pid }); // il term nuovo basta a renderlo il piu' recente
     this.S = s; this.role = 'host'; this.maxTerm = term; this.lostSince = 0; this.hostSince = Date.now(); this.kept = undefined;

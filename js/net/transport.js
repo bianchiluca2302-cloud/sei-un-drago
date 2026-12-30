@@ -26,7 +26,7 @@ export class Transport {
     this.lowSince = 0;
   }
 
-  mkLink(b) { return { b, c: null, up: false, tries: 0, nextAt: 0, lastRx: 0, upAt: 0, gen: 0 }; }
+  mkLink(b) { return { b, c: null, up: false, tries: 0, nextAt: 0, lastRx: 0, upAt: 0, openAt: 0, gen: 0 }; }
 
   start() { for (const l of this.links) this.open(l); }
 
@@ -38,7 +38,8 @@ export class Transport {
   async open(l) {
     if (this.stopped) return;
     const gen = ++l.gen;
-    l.up = false; l.nextAt = 0;
+    if (l.c) { l.c.on('error', () => {}); try { l.c.end(true); } catch { /* gia' chiuso */ } l.c = null; }
+    l.up = false; l.nextAt = 0; l.openAt = Date.now();
     const b = l.b;
     let will;
     try { will = this.will ? { topic: this.topic + '/m', payload: this.pack(await this.will()), qos: 0, retain: false } : undefined; } catch { /* senza testamento */ }
@@ -111,8 +112,7 @@ export class Transport {
     for (const l of this.links) {
       l.tries = 0;
       if (l.up && now - l.lastRx > maxSilence) { l.up = false; const c = l.c; l.gen++; l.c = null; try { c?.end(true); } catch { /* ok */ } this.onStatus?.(l, false); this.open(l); }
-      else if (!l.up && !l.c) this.open(l);
-      else if (!l.up && l.c && now - (l.openAt || 0) > 5000) this.open(l);
+      else if (!l.up && now - l.openAt > (l.c ? 5000 : 300)) this.open(l); // un'apertura appena partita si lascia finire
     }
   }
 

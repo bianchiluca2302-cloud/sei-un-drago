@@ -146,7 +146,7 @@ export class World {
     return false;
   }
   async until(cond, max = 60000, what = 'condizione') { if (cond()) return; const ok = await this.run(max, () => !cond()); assert.ok(ok, 'tempo scaduto: ' + what + '\n' + this.dump()); }
-  dump() { return this.phones.map(p => p.room ? `${p.name} ${p.room.role} attivo=${p.room.active} v=${p.S ? p.S.term + '.' + p.S.rev : '-'} fase=${p.S?.phase}/${JSON.stringify(p.S?.ph)} coda=${JSON.stringify(p.room.outbox.map(o => o.cmd.k))}` : p.name + ' chiuso').join('\n'); }
+  dump() { return this.phones.map(p => p.room ? `${p.name} ${p.room.role} collegato=${p.room.connected} attivo=${p.room.active} v=${p.S ? p.S.term + '.' + p.S.rev : '-'} fase=${p.S?.phase}/${JSON.stringify(p.S?.ph)} coda=${JSON.stringify(p.room.outbox.map(o => o.cmd.k))}` : p.name + ' chiuso').join('\n'); }
   live() { return this.phones.filter(p => p.room && p.room.active); }
   hosts() { return this.live().filter(p => p.room.isHost); }
   same() { const v = this.live().map(p => p.S && `${p.S.term}.${p.S.rev}`); return v.length > 0 && v.every(x => x && x === v[0]); }
