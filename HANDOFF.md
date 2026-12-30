@@ -1,5 +1,13 @@
 # HANDOFF: Sei un drago
 
+## Aggiornamento sul ramo fix/tocchi-2d
+
+Corretto il passaggio dei tocchi al tabellone 2D. La prova tests/e2e/tocchi.mjs verifica la casella aperta su due telefoni emulati con entrambe le inquadrature.
+
+Prima di pubblicare eseguire npm test, node tests/e2e/tocchi.mjs, node tests/e2e/partita.mjs, node tests/e2e/resistenza.mjs --animata e npm run release. Non pubblicato. Restano le prove sui telefoni fisici. Le due pubblicazioni precedenti risultavano ancora in coda al controllo.
+
+## Stato precedente
+
 Aggiornato il 30 dicembre 2026, ore 20:50 circa.
 
 Se la persona dice **"continua"**, riprendi dai "Prossimi passi" qui sotto, dal primo non ancora fatto.
