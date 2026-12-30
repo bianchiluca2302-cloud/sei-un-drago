@@ -1,9 +1,11 @@
 import test from 'node:test';
-import { IDS, NOW, cid, started, playerOf, apply, tick, awaited, die, validState, assert } from './helpers.mjs';
+import { IDS, NOW, cid, vault, started, playerOf, apply, tick, awaited, die, validState, assert } from './helpers.mjs';
 import { managerOf } from '../../js/engine/engine.js';
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const some = (r, list, n) => { const l = [...list]; const o = []; while (o.length < n && l.length) o.push(l.splice(Math.floor(r() * l.length), 1)[0]); return o; };
+
+const env = now => ({ now, vault, onError: err => { throw err; } });
 
 /** Gioca come farebbero le persone: ognuno risponde alla fase in corso. */
 function moveFor(s, r) {
@@ -30,25 +32,25 @@ function playGame(n, seed, exact, chaos) {
     if (s.turnNo !== turnNo) { turnNo = s.turnNo; perTurn = 0; }
     maxPerTurn = Math.max(maxPerTurn, ++perTurn);
     if (s.ph.c) cells.add(s.ph.c);
-    if (r() < 0.02) { const b = s.players.find(p => p.bath); if (b) { s = apply(s, { id: cid(), p: b.id, k: 'bath' }, { now }).state; } }
-    if (s.extra.length && r() < 0.5) { const x = s.extra[0]; s = apply(s, { id: cid(), p: x.p, k: 'okx', a: { id: x.id } }, { now }).state; continue; }
+    if (r() < 0.02) { const b = s.players.find(p => p.bath); if (b) { s = apply(s, { id: cid(), p: b.id, k: 'bath' }, env(now)).state; } }
+    if (s.extra.length && r() < 0.5) { const x = s.extra[0]; s = apply(s, { id: cid(), p: x.p, k: 'okx', a: { id: x.id } }, env(now)).state; assert.ok(validState(s)); continue; }
     const m = { id: cid(), st: s.step, a: {}, ...moveFor(s, r) };
     now += 1500;
-    const res = apply(s, m, { now });
+    const res = apply(s, m, env(now));
     assert.equal(res.code, 'ok', JSON.stringify([m, s.ph]));
     if (chaos) {
       // lo stesso comando due volte, e uno vecchio che arriva in ritardo: nessun effetto
-      const dup = apply(res.state, m, { now }); assert.equal(dup.code, 'dup'); assert.equal(dup.state, res.state);
+      const dup = apply(res.state, m, env(now)); assert.equal(dup.code, 'dup'); assert.equal(dup.state, res.state);
       past.push(m);
       if (past.length > 30) {
         const old = past.shift(); const before = res.state;
-        const late = apply(before, { ...old, id: cid() }, { now });
+        const late = apply(before, { ...old, id: cid() }, env(now));
         const strip = x => JSON.stringify({ ...x, acks: 0, upd: 0 });
         if (old.k !== 'ok') assert.equal(strip(late.state), strip(before), 'un comando vecchio non deve cambiare nulla: ' + old.k);
       }
     }
     s = res.state;
-    if (steps % 25 === 0) assert.ok(validState(s));
+    assert.ok(validState(s), 'il controllo rifiuta uno stato legittimo: ' + JSON.stringify(s));
   }
   assert.equal(playerOf(s, s.win).pos, 71);
   assert.ok(validState(s));
@@ -75,14 +77,14 @@ test('il dado e equo e uguale per qualunque arbitro', () => {
   assert.equal(Object.keys(pair).length, 36); assert.ok(Math.max(...Object.values(pair)) < 2300 && Math.min(...Object.values(pair)) > 1700);
 });
 test('due arbitri che eseguono lo stesso tiro sullo stesso stato ottengono la stessa partita', () => {
-  const s = started(4); const m = { id: 'uguale1', p: s.turn, k: 'roll', st: s.step };
+  const s = started(4); const m = { id: 'cUGUALEEEE', p: s.turn, k: 'roll', st: s.step };
   const a = apply(s, m, { now: NOW }).state, b = apply(JSON.parse(JSON.stringify(s)), m, { now: NOW }).state;
   assert.deepEqual(a, b);
 });
 test('doppio tocco sul dado: un solo tiro', () => {
   let s = started(3); const st = s.step; const who = s.turn;
-  const one = apply(s, { id: 'tocco01', p: who, k: 'roll', st }, { now: NOW }).state;
-  const two = apply(one, { id: 'tocco02', p: who, k: 'roll', st }, { now: NOW });
+  const one = apply(s, { id: 'cTAPPPPPPP', p: who, k: 'roll', st }, { now: NOW }).state;
+  const two = apply(one, { id: 'cTAPPPPPPQ', p: who, k: 'roll', st }, { now: NOW });
   assert.equal(two.code, 'stale'); assert.equal(two.state.fx.filter(f => f.k === 'die').length, 1);
   assert.equal(playerOf(two.state, who).pos, playerOf(one, who).pos);
 });

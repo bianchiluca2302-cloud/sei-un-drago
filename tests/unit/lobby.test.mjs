@@ -1,11 +1,12 @@
 import test from 'node:test';
-import { IDS, NAMES, NOW, cid, send, lobby, started, landOn, playerOf, apply, tick, assert } from './helpers.mjs';
+import { IDS, NAMES, NOW, cid, pid, vault, send, lobby, started, landOn, playerOf, apply, tick, assert } from './helpers.mjs';
 import { PAWNS, MAX_PLAYERS, managerOf, seatOrder, seatsDone, CLAIM_MS } from '../../js/engine/engine.js';
 import { cleanName, limitName, graphemes, NAME_MAX } from '../../js/engine/names.js';
 import { validState, validCmd, isCode } from '../../js/engine/validate.js';
 
 const [A, B, C, D, E] = IDS;
 const on = (...ids) => new Set(ids);
+const NEW = pid('N'), TMP = pid('T');
 
 test('nomi: obbligatori, puliti, massimo 12 caratteri visibili', () => {
   assert.equal(cleanName('  Nicolò   De  '), 'Nicolò De');
@@ -31,7 +32,7 @@ test('nome gia preso: rifiutato, mai cambiato da solo', () => {
 test('stanza piena a 12', () => {
   const s = lobby(MAX_PLAYERS);
   assert.equal(s.players.length, 12);
-  send(s, 'pZZZZ', 'join', { name: 'Zoe' }, { code: 'full' });
+  send(s, pid('Z'), 'join', { name: 'Zoe' }, { code: 'full' });
 });
 test('pedine uniche: due sulla stessa, vince la prima arrivata', () => {
   let s = lobby(3);
@@ -81,8 +82,8 @@ test('giro dei posti: ricomincia, salta gli assenti in fondo, chi torna riprende
   assert.ok(seatsDone(s)); assert.deepEqual(seatOrder(s), [A, C, D, B]);
   let t = send(s, A, 'seatReset'); assert.deepEqual(seatOrder(t), []); assert.equal(t.phase, 'seats');
   t = send(t, A, 'tap'); t = send(t, A, 'seatSkip', { p: B }); t = send(t, B, 'tap'); assert.deepEqual(seatOrder(t), [A, B]); assert.equal(t.seats.acts.length, 2);
-  t = send(t, 'pNUOV', 'join', { name: 'Nuovo' }); assert.ok(playerOf(t, 'pNUOV').pawn); assert.ok(!seatsDone(t));
-  t = send(t, D, 'leave'); t = send(t, C, 'tap'); assert.ok(!seatsDone(t)); t = send(t, 'pNUOV', 'tap'); assert.ok(seatsDone(t));
+  t = send(t, NEW, 'join', { name: 'Nuovo' }); assert.ok(playerOf(t, NEW).pawn); assert.ok(!seatsDone(t));
+  t = send(t, D, 'leave'); t = send(t, C, 'tap'); assert.ok(!seatsDone(t)); t = send(t, NEW, 'tap'); assert.ok(seatsDone(t));
   t = send(t, A, 'lobby'); assert.equal(t.phase, 'lobby');
 });
 test('arrivo a partita iniziata: si siede accanto a chi dice, parte da START', () => {
@@ -102,12 +103,13 @@ test('rivincita: posti mantenuti oppure da rifare', () => {
 });
 test('riprendere il posto da un altro telefono: conferma il capotavola', () => {
   let s = started(3); const here = on(A, C);
-  send(s, 'pTEMP', 'claim', { target: C }, { online: here, code: 'online' });
+  send(s, TMP, 'claim', { target: C }, { online: here, code: 'online' });
   const id = cid();
-  s = send(s, 'pTEMP', 'claim', { target: B }, { online: here, id }); assert.equal(s.claims.length, 1);
-  s = send(s, 'pTEMP', 'claim', { target: B }, { online: here }); assert.equal(s.claims.length, 1, 'una richiesta per telefono');
-  send(s, C, 'claimRes', { id: s.claims[0].id, yes: true }, { online: here, code: 'no' });
-  s = send(s, A, 'claimRes', { id: s.claims[0].id, yes: true }, { online: here }); assert.equal(s.claims[0].ok, 1);
+  s = send(s, TMP, 'claim', { target: B }, { online: here, id }); assert.equal(s.claims.length, 1);
+  s = send(s, TMP, 'claim', { target: B }, { online: here }); assert.equal(s.claims.length, 1, 'una richiesta per telefono');
+  const c = s.claims[0]; const seen = { id: c.id, by: c.by, target: c.target, yes: true };
+  send(s, C, 'claimRes', seen, { online: here, code: 'no' });
+  s = send(s, A, 'claimRes', seen, { online: here }); assert.equal(s.claims[0].ok, 1);
   assert.equal(tick(s, { now: NOW + 1, online: here }).changed, false);
   assert.equal(tick(s, { now: NOW + 1, online: on(A, B, C) }).state.claims.length, 0);
   assert.equal(tick(s, { now: NOW + CLAIM_MS, online: here }).state.claims.length, 0);
@@ -138,8 +140,8 @@ test('validazione: gli stati alterati vengono scartati', () => {
   assert.ok(!bad(s => { s.players[1].pawn = s.players[0].pawn; })); assert.ok(!bad(s => { s.ph.d.qualcuno = 1; }));
   assert.ok(!bad(s => { s.phase = 'boh'; })); assert.ok(!bad(s => { s.q = [['rm', A]]; })); assert.ok(!bad(s => { s.code = '../..'; }));
   assert.ok(!bad(s => { s.turn = 'nessuno'; })); assert.ok(!validState(null)); assert.ok(!validState([])); assert.ok(!validState('x'));
-  assert.ok(validCmd({ p: A, id: 'abcd1', k: 'roll', st: 3 })); assert.ok(!validCmd({ p: A, id: 'abcd1', k: 'roll', a: { x: 'y'.repeat(5000) } }));
+  assert.ok(validCmd({ p: A, id: cid(), k: 'roll', st: 3 })); assert.ok(!validCmd({ p: A, id: cid(), k: 'roll', a: { x: 'y'.repeat(5000) } }));
   assert.ok(isCode('CDFGH')); assert.ok(!isCode('cdfgh')); assert.ok(!isCode('CDFG0'));
-  assert.equal(apply(good, { p: A, id: 'abcd2', k: '__proto__' }).code, 'no');
-  assert.equal(apply(good, { p: A, id: 'abcd3', k: 'constructor' }).code, 'no');
+  assert.equal(apply(good, { p: A, id: cid(), k: '__proto__' }).code, 'no');
+  assert.equal(apply(good, { p: A, id: cid(), k: 'constructor' }).code, 'no');
 });

@@ -1,11 +1,14 @@
-// Pulizia e confronto dei soprannomi. Usato sia dai moduli dell'interfaccia sia dall'arbitro.
+// Pulizia e confronto dei soprannomi. Usato sia dall'interfaccia sia dall'arbitro.
 
 export const NAME_MAX = 12;
 const UNITS_MAX = 48;
 
-// Controlli, spazi invisibili e inversioni di direzione: non devono finire in un nome.
-// Resta ammesso U+200D, che serve alle emoji composte.
-const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\u3164\ufeff\uffa0\ufff0-\uffff]|\udb40[\udc00-\udfff]/g;
+// Controlli, separatori di riga e il "vuoto" braille: a schermo non si vedono.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u2800\ufff9-\uffff]/g;
+const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
+// Emoji intere (con giunzioni e selettori di variazione al loro interno) oppure, da solo, un carattere invisibile.
+const EMOJI_OR_IGNORABLE = /(?:\p{Extended_Pictographic}(?:\ufe0e|\ufe0f)?\p{Emoji_Modifier}?(?:\u200d\p{Extended_Pictographic}(?:\ufe0e|\ufe0f)?\p{Emoji_Modifier}?)*|[0-9#*]\ufe0f?\u20e3)|\p{Default_Ignorable_Code_Point}/gu;
+const ONLY_IGNORABLE = /^\p{Default_Ignorable_Code_Point}$/u;
 
 let segmenter = null;
 try { segmenter = new Intl.Segmenter('it', { granularity: 'grapheme' }); } catch { /* browser datato */ }
@@ -23,7 +26,8 @@ export function graphemes(str) {
 
 /** Ripulisce mentre si scrive: niente caratteri nascosti, spazi doppi o lunghezze eccessive. */
 export function limitName(raw) {
-  const s = String(raw ?? '').normalize('NFC').replace(/[\t\n\r]/g, ' ').replace(INVISIBLE, '')
+  const s = String(raw ?? '').normalize('NFC').replace(/[\t\n\r]/g, ' ').replace(CONTROL, '')
+    .replace(EMOJI_OR_IGNORABLE, m => ONLY_IGNORABLE.test(m) ? '' : m)
     .replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/\s+/g, ' ').replace(/^ /, '');
   let out = '';
   let n = 0;
@@ -40,5 +44,6 @@ export function cleanName(raw) {
   return /[\p{L}\p{N}\p{S}\p{P}]/u.test(s) ? s : '';
 }
 
-export const nameKey = n => String(n).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+/** Chiave di confronto: due nomi che a schermo sembrano uguali devono risultare uguali. */
+export const nameKey = n => String(n).normalize('NFKC').replace(CONTROL, '').replace(IGNORABLE, '').toLowerCase().replace(/\s+/g, ' ').trim();
 export const sameName = (a, b) => nameKey(a) === nameKey(b);

@@ -3,17 +3,21 @@ import { newRoom, apply, die, playerOf, tick, awaited } from '../../js/engine/en
 import { validState } from '../../js/engine/validate.js';
 
 export const NOW = 1.8e12;
-export const IDS = ['pAAAA', 'pBBBB', 'pCCCC', 'pDDDD', 'pEEEE', 'pFFFF', 'pGGGG', 'pHHHH', 'pIIII', 'pJJJJ', 'pKKKK', 'pLLLL'];
+export const pid = ch => 'p' + ch.repeat(9);
+export const IDS = [...'ABCDEFGHJKLM'].map(pid);
 export const NAMES = ['Anna', 'Bruno', 'Carla', 'Dario', 'Elena', 'Fabio', 'Giada', 'Hassan', 'Ivo', 'Lara', 'Marco', 'Nina'];
 let n = 0;
-export const cid = () => 'cmd' + (++n).toString(36).padStart(5, '0');
+const DIGITS = 'ABCDEFGHJK';
+export const cid = () => 'c' + String(++n).padStart(9, '0').replace(/\d/g, d => DIGITS[d]);
+/** Memoria privata dell'arbitro, condivisa da tutta la prova come farebbe un telefono solo. */
+export const vault = {};
 
 /** Invia un comando e pretende un esito preciso; controlla sempre che lo stato resti valido. */
 export function send(s, p, k, a = {}, opts = {}) {
   const cmd = { id: opts.id || cid(), p, k, a };
   if (!opts.noStep) cmd.st = opts.st ?? s.step;
   const before = JSON.stringify(s);
-  const r = apply(s, cmd, { now: opts.now ?? NOW, online: opts.online ?? null });
+  const r = apply(s, cmd, { now: opts.now ?? NOW, online: opts.online ?? null, vault: opts.vault || vault, onError: err => { throw err; } });
   assert.equal(JSON.stringify(s), before, 'apply non deve modificare lo stato ricevuto');
   if (opts.code !== null) assert.equal(r.code, opts.code || 'ok', `${k} di ${p}`);
   assert.ok(validState(r.state), 'stato non valido dopo ' + k);

@@ -17,11 +17,14 @@ export const CLAIM_MS = 180000;
 export const PAWNS = ['papera', 'boccale', 'peperoncino', 'cocktail', 'polpo', 'razzo', 'fantasma', 'gatto', 'cactus', 'uovo', 'elmo', 'fungo', 'ciambella', 'avocado'];
 
 const MAX_CHAIN = 12;
-const ACK_RING = 10;
+export const ACK_RING = 10;
 const FX_RING = 28;
 const GONE_RING = 30;
+export const MAX_CLAIMS = 6;
 
 const clone = o => JSON.parse(JSON.stringify(o));
+/** Solo proprieta' proprie: "constructor" e "__proto__" non devono mai pescare dal prototipo. */
+const owns = Object.hasOwn || ((o, k) => Object.prototype.hasOwnProperty.call(o, k));
 
 /** Dado a sei facce, deterministico: stesso seme, passo e giocatore danno sempre lo stesso numero. */
 export function die(seed, step, pid) {
@@ -127,7 +130,8 @@ class Game {
     if (this.s.fx.length > FX_RING) this.s.fx.splice(0, this.s.fx.length - FX_RING);
   }
   ack(p, id, code) {
-    const ring = this.s.acks[p] || (this.s.acks[p] = []);
+    if (!owns(this.s.acks, p)) this.s.acks[p] = [];
+    const ring = this.s.acks[p];
     ring.push([id, code]);
     if (ring.length > ACK_RING) ring.splice(0, ring.length - ACK_RING);
   }
@@ -259,12 +263,23 @@ class Game {
     }
   }
 
+  /**
+   * Le risposte del bacio restano nella memoria privata dell'arbitro (env.vault) e non entrano mai nello stato
+   * pubblicato: li' si vede solo chi ha risposto e, alla fine, l'esito unico per tutti e due.
+   */
+  votes() {
+    const key = `${this.s.code}.${this.s.game}.${this.s.step}`;
+    const v = this.env.vault;
+    if (!v.kiss || v.kiss.key !== key) v.kiss = { key, yes: new Map() };
+    return v.kiss.yes;
+  }
   finishKiss(forced) {
-    const { c, a, who, r, no } = this.s.ph;
-    const missing = who.some(id => !r.includes(id));
+    const { c, a, who } = this.s.ph;
+    const votes = this.votes();
+    const missing = who.some(id => !votes.has(id));
     if (missing && !forced) return;
     this.s.ph = null;
-    if (no || missing) this.drinkAll(c, a, who, 3);
+    if (missing || who.some(id => !votes.get(id))) this.drinkAll(c, a, who, 3);
     else this.note('bacio', c, a, { who });
   }
 
@@ -299,7 +314,6 @@ class Game {
     if (s.phase !== 'play') return;
     if (s.players.length < MIN_PLAYERS) return this.toLobby();
     s.q = s.q.filter(t => t[1] !== id);
-    for (const t of s.q) if (t[0] === 'drink') delete t[3][id];
     const ph = s.ph;
     if (wasTurn) { s.turn = prev; s.q = []; s.ph = null; this.endTurn(); return; }
     if (!ph) return this.run();
@@ -334,8 +348,6 @@ const TASKS = {
     if (++s.chain > MAX_CHAIN) return g.note('giri', p.pos, id);
     EFFECTS[p.pos](g, id, p.pos);
   },
-  drink(g, a, c, d, sel) { g.drink(c, a, d, sel); },
-  walk(g, id, to) { g.move(id, to, 'walk'); },
   fly(g, id, to) { g.move(id, to, 'fly'); },
   again(g, id) { if (g.P(id)) g.phase({ k: 'roll', by: id, a: id, again: 1 }); },
   /** Casella 65: arretra di uno e risolvi; chi e' o finisce a START non fa nulla. */
@@ -469,7 +481,7 @@ const ON_PICK = {
     : g.pick(52, a, ids[0], others(g, ids[0]), 1, 1, 'b'),
   54: (g, a, ids, by) => g.drinkAll(54, a, [by, ...ids], 1, by),
   67: (g, a, ids) => g.drinkAll(67, a, ids, 2, a),
-  69: (g, a, ids) => ids.length === 2 ? g.phase({ k: 'kiss', c: 69, a, who: ids, r: [], no: false }) : g.note('nessuno', 69, a),
+  69: (g, a, ids) => ids.length === 2 ? g.phase({ k: 'kiss', c: 69, a, who: ids, r: [] }) : g.note('nessuno', 69, a),
 };
 
 /** Dopo la decisione tra due possibilita'. */
@@ -564,17 +576,23 @@ const COMMANDS = {
   claim(g, p, a, cmd) {
     const s = g.s;
     if (g.P(p)) return 'ok';
-    if (!g.P(a.target)) return 'nobody';
+    if (s.gone.includes(p)) return 'gone';
+    if (!isStr(a.target) || !g.P(a.target)) return 'nobody';
+    const same = s.claims.find(x => x.id === cmd.id);
+    if (same) return same.by === p && same.target === a.target ? 'dup' : 'no';
     if (g.on(a.target)) return 'online';
-    s.claims = s.claims.filter(x => x.by !== p && g.now - x.at < CLAIM_MS);
-    if (s.claims.length >= 6) s.claims.shift();
+    s.claims = s.claims.filter(x => x.by !== p && g.now - x.at < CLAIM_MS); // una richiesta per telefono
+    if (s.claims.length >= MAX_CLAIMS) return 'busy';                      // quelle in attesa non si toccano
     s.claims.push({ id: cmd.id, by: p, target: a.target, at: g.now, ok: null });
   },
   claimRes(g, p, a) {
     if (!g.isManager(p)) return 'no';
-    const x = g.s.claims.find(y => y.id === a.id);
-    if (!x) return 'ok';
-    x.ok = a.yes ? 1 : 0;
+    // Si conferma esattamente la richiesta vista a schermo: stesso id, stesso telefono, stesso posto.
+    const x = g.s.claims.find(y => y.id === a.id && y.by === a.by && y.target === a.target);
+    if (!x) return 'stale';
+    if (x.ok !== null) return 'ok';
+    x.ok = a.yes === true ? 1 : 0;
+    if (x.ok) for (const y of g.s.claims) if (y !== x && y.target === x.target && y.ok === null) y.ok = 0;
   },
 
   // --- giro dei posti a tavola
@@ -708,8 +726,8 @@ const COMMANDS = {
     const ph = g.s.ph;
     if (ph.k !== 'kiss' || !ph.who.includes(p)) return 'no';
     if (ph.r.includes(p)) return 'ok';
+    g.votes().set(p, a.yes === true);
     ph.r.push(p); ph.r.sort();
-    if (!a.yes) ph.no = true;
     g.settle();
   },
   bath(g, p) {
@@ -741,38 +759,68 @@ const COMMANDS = {
 
 /**
  * Applica un comando { id, p, k, a, st }. Non modifica lo stato ricevuto.
- * env: { now, online } dove online e' un Set di identificativi presenti (null = tutti).
+ * env: { now, online, vault, onError }
+ *   online  Set di identificativi presenti (null = tutti)
+ *   vault   memoria privata dell'arbitro, da passare sempre uguale: contiene le risposte segrete
+ * Un errore imprevisto scarta il comando e lascia lo stato com'era: la partita non si ferma mai.
  */
 export function apply(state, cmd, env = {}) {
-  const e = { now: Date.now(), online: null, ...env };
-  const seen = (state.acks[cmd.p] || []).find(r => r[0] === cmd.id);
-  if (seen) return { state, code: 'dup', was: seen[1], changed: false };
-  const run = Object.prototype.hasOwnProperty.call(COMMANDS, cmd.k) ? COMMANDS[cmd.k] : null;
-  if (!run || !isStr(cmd.p) || !isStr(cmd.id)) return { state, code: 'no', changed: false };
-  if (!playerOf(state, cmd.p) && cmd.k !== 'join' && cmd.k !== 'claim') return { state, code: 'out', changed: false };
+  try { return applyRaw(state, cmd, { now: Date.now(), online: null, vault: {}, ...env }); }
+  catch (err) { env.onError?.(err); return { state, code: 'error', changed: false }; }
+}
 
+function applyRaw(state, cmd, e) {
+  const no = code => ({ state, code, changed: false });
+  if (!cmd || !isStr(cmd.p) || !isStr(cmd.id) || !isStr(cmd.k) || !owns(COMMANDS, cmd.k)) return no('no');
+  const member = !!playerOf(state, cmd.p);
+  if (!member && cmd.k !== 'join' && cmd.k !== 'claim') return no('out');
+  const ring = member && owns(state.acks, cmd.p) && Array.isArray(state.acks[cmd.p]) ? state.acks[cmd.p] : [];
+  const seen = ring.find(r => r[0] === cmd.id);
+  if (seen) return { state, code: 'dup', was: seen[1], changed: false };
+
+  const a = cmd.a && typeof cmd.a === 'object' ? cmd.a : {};
   let g = new Game(clone(state), e);
-  const code = run(g, cmd.p, cmd.a || {}, cmd) || 'ok';
+  const code = COMMANDS[cmd.k](g, cmd.p, a, cmd) || 'ok';
   if (code !== 'ok') g = new Game(clone(state), e); // rifiutato: resta solo la ricevuta
   if (g.P(cmd.p)) g.ack(cmd.p, cmd.id, code);
-  else if (code !== 'ok') return { state, code, changed: false };
+  else if (code !== 'ok') return no(code);
   g.s.upd = e.now;
   return { state: g.s, code, changed: true };
 }
 
 /** Eventi a tempo: fine della pausa di due minuti e richieste scadute. */
 export function tick(state, env = {}) {
-  const now = env.now ?? Date.now();
-  const online = env.online || null;
+  try { return tickRaw(state, { now: Date.now(), online: null, vault: {}, ...env }); }
+  catch (err) { env.onError?.(err); return { state, changed: false }; }
+}
+
+function tickRaw(state, e) {
+  const { now, online } = e;
   const pauseOver = state.phase === 'play' && state.ph && state.ph.k === 'pause' && now >= state.ph.until;
   const gone = x => now - x.at >= CLAIM_MS || (online && online.has(x.target));
   const stale = state.claims.some(gone);
   if (!pauseOver && !stale) return { state, changed: false };
-  const g = new Game(clone(state), { now, online });
+  const g = new Game(clone(state), e);
   if (stale) g.s.claims = g.s.claims.filter(x => !gone(x));
   if (pauseOver) { g.s.ph = null; g.run(); }
   g.s.upd = now;
   return { state: g.s, changed: true };
 }
+
+/** Nuovo arbitro: le risposte segrete date al precedente non ci sono piu', quindi si richiedono. */
+export function takeover(state) {
+  const s = clone(state);
+  if (s.phase === 'play' && s.ph && s.ph.k === 'kiss' && s.ph.r.length) { s.ph.r = []; s.step++; }
+  return s;
+}
+
+const cells = o => Object.keys(o).map(Number);
+/** Quali caselle possono trovarsi in ciascuna fase: lo usa il controllo degli stati ricevuti. */
+export const PHASE_CELLS = {
+  pick: cells(ON_PICK), opt: cells(ON_OPTION), die: cells(ON_DIE), all: cells(ALL_HIT), go: cells(ON_GO),
+  ask: [10, 19, 26, 27, 43, 60, 61, 63, 66, 70], info: [21, 39], kiss: [69], pause: [65],
+  drink: [1, 2, 3, 4, 6, 7, 9, 11, 12, 13, 14, 15, 16, 17, 20, 22, 23, 24, 25, 29, 30, 31, 32, 33, 34, 36, 37, 40, 41, 42, 44, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 59, 64, 67, 69],
+};
+export const TASK_KINDS = Object.keys(TASKS);
 
 export { EFFECTS, CELLS };
