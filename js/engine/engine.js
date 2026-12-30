@@ -38,7 +38,7 @@ export function die(seed, step, pid) {
 }
 
 export function newPlayer(id, name) {
-  return { id, name, pawn: null, pos: 0, sips: 0, skip: 0, beer: 0, bath: 0 };
+  return { id, name, pawn: null, pos: 0, sips: 0, skip: 0, beer: 0, bath: 0, n: 0 };
 }
 
 export function newRoom({ code, id, name, seed, now }) {
@@ -758,7 +758,10 @@ const COMMANDS = {
 // ---------------------------------------------------------------- punto d'ingresso
 
 /**
- * Applica un comando { id, p, k, a, st }. Non modifica lo stato ricevuto.
+ * Applica un comando { id, p, k, a, st, n }. Non modifica lo stato ricevuto.
+ * n e' il numero progressivo del giocatore: deve valere uno in piu' dell'ultimo eseguito (players[].n), cosi' un
+ * vecchio messaggio ripetuto non viene mai rieseguito, in nessuna fase. Il conto sta nello stato e quindi regge
+ * ricarica, cambio di arbitro e ripresa del posto da un altro telefono.
  * env: { now, online, vault, onError }
  *   online  Set di identificativi presenti (null = tutti)
  *   vault   memoria privata dell'arbitro, da passare sempre uguale: contiene le risposte segrete
@@ -777,12 +780,16 @@ function applyRaw(state, cmd, e) {
   const ring = member && owns(state.acks, cmd.p) && Array.isArray(state.acks[cmd.p]) ? state.acks[cmd.p] : [];
   const seen = ring.find(r => r[0] === cmd.id);
   if (seen) return { state, code: 'dup', was: seen[1], changed: false };
+  if (member) {
+    const due = playerOf(state, cmd.p).n + 1;
+    if (cmd.n !== due) return no(Number.isInteger(cmd.n) && cmd.n > due ? 'early' : 'old');
+  }
 
   const a = cmd.a && typeof cmd.a === 'object' ? cmd.a : {};
   let g = new Game(clone(state), e);
   const code = COMMANDS[cmd.k](g, cmd.p, a, cmd) || 'ok';
   if (code !== 'ok') g = new Game(clone(state), e); // rifiutato: resta solo la ricevuta
-  if (g.P(cmd.p)) g.ack(cmd.p, cmd.id, code);
+  if (g.P(cmd.p)) { g.ack(cmd.p, cmd.id, code); g.P(cmd.p).n = member ? cmd.n : 0; }
   else if (code !== 'ok') return no(code);
   g.s.upd = e.now;
   return { state: g.s, code, changed: true };

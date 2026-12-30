@@ -1,5 +1,6 @@
-// Collegamenti MQTT in parallelo verso piu' broker pubblici. Ogni messaggio parte su tutti quelli attivi
-// e viene consegnato una volta sola: finche' un broker comune resta su, la partita continua.
+// Collegamenti MQTT in parallelo verso piu' broker pubblici. Ogni messaggio parte su tutti quelli attivi:
+// finche' un broker comune resta su, la partita continua. Le copie arrivano tutte alla stanza, che scarta
+// i doppioni solo dopo averne aperta una: una copia alterata non puo' far buttare quella buona.
 
 export const BROKERS = [
   { id: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt', v: 5 },
@@ -14,7 +15,6 @@ export const RESERVE = [
 
 const RETAIN_S = 86400;
 const DEAD_MS = 9000;
-const SEEN_MAX = 600;
 
 export class Transport {
   constructor({ mqtt, topic, will, brokers = BROKERS, reserve = RESERVE, onMessage, onStatus }) {
@@ -22,7 +22,6 @@ export class Transport {
     this.onMessage = onMessage; this.onStatus = onStatus;
     this.links = brokers.map(b => this.mkLink(b));
     this.reserve = reserve;
-    this.seen = new Map();
     this.stopped = false;
     this.lowSince = 0;
   }
@@ -68,12 +67,7 @@ export class Transport {
       l.lastRx = Date.now();
       const ch = topic.slice(-1);
       if (!payload.length || topic !== this.topic + '/' + ch) return;
-      const bytes = new Uint8Array(payload);
-      let key = ''; for (let i = 0; i < 13; i++) key += String.fromCharCode(bytes[i]);
-      if (this.seen.has(key)) return;
-      this.seen.set(key, 1);
-      if (this.seen.size > SEEN_MAX) this.seen.delete(this.seen.keys().next().value);
-      this.onMessage(ch, bytes, { retained: !!packet.retain, link: b.id });
+      this.onMessage(ch, new Uint8Array(payload), { retained: !!packet.retain, link: b.id });
     });
     c.on('close', () => { if (mine()) this.drop(l); });
     c.on('error', () => { if (mine()) this.drop(l); });

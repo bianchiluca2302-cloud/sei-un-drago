@@ -141,7 +141,7 @@ test('validazione: gli stati alterati vengono scartati', () => {
   assert.ok(!bad(s => { s.phase = 'boh'; })); assert.ok(!bad(s => { s.q = [['rm', A]]; })); assert.ok(!bad(s => { s.code = '../..'; }));
   assert.ok(!bad(s => { s.turn = 'nessuno'; })); assert.ok(!validState(null)); assert.ok(!validState([])); assert.ok(!validState('x'));
   assert.ok(validCmd({ p: A, id: cid(), k: 'roll', st: 3 })); assert.ok(!validCmd({ p: A, id: cid(), k: 'roll', a: { x: 'y'.repeat(5000) } }));
-  assert.ok(isCode('CDFGH')); assert.ok(!isCode('cdfgh')); assert.ok(!isCode('CDFG0'));
-  assert.equal(apply(good, { p: A, id: cid(), k: '__proto__' }).code, 'no');
-  assert.equal(apply(good, { p: A, id: cid(), k: 'constructor' }).code, 'no');
+  assert.ok(isCode('CDFGHJ')); assert.ok(!isCode('cdfghj')); assert.ok(!isCode('CDFGH0'));
+  assert.equal(apply(good, { p: A, id: cid(), k: '__proto__', n: 1 }).code, 'no');
+  assert.equal(apply(good, { p: A, id: cid(), k: 'constructor', n: 1 }).code, 'no');
 });

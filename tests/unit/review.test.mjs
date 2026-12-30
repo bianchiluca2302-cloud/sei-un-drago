@@ -55,7 +55,7 @@ test('lo stato ricevuto e controllato in ogni parte che il motore usa', () => {
 test('un errore imprevisto scarta il comando e lascia lo stato intatto', () => {
   const s = copy(landOn(4, 7)); s.ph.c = 999; // stato rotto che il controllo non farebbe passare
   const before = JSON.stringify(s); let seen = null;
-  const r = apply(s, { id: cid(), p: A, k: 'pick', a: { ids: [B] }, st: s.step }, { now: NOW, onError: e => { seen = e; } });
+  const r = apply(s, { id: cid(), p: A, k: 'pick', a: { ids: [B] }, st: s.step, n: playerOf(s, A).n + 1 }, { now: NOW, onError: e => { seen = e; } });
   assert.equal(r.code, 'error'); assert.equal(r.changed, false); assert.equal(r.state, s); assert.ok(seen); assert.equal(JSON.stringify(s), before);
   const t = copy(started(2)); t.ph = { k: 'pause', c: 65, a: A, until: 1 }; t.q = [['boh', A]]; seen = null;
   const u = tick(t, { now: NOW, onError: e => { seen = e; } }); assert.equal(u.changed, false); assert.ok(seen);
@@ -115,4 +115,25 @@ test('bacio: se cambia l’arbitro a meta, le risposte si richiedono', () => {
   // "Prosegui" con una risposta mancante vale come un no, senza dire di chi
   const forced = send(send(s, B, 'kiss', { yes: true }), A, 'next'); assert.deepEqual(forced.ph.d, { [B]: 3, [D]: 3 });
   assert.equal(playerOf(forced, B).sips, 0);
+});
+
+test('comando ripetuto: rifiutato in ogni fase anche quando la sua ricevuta non c’e piu', () => {
+  const raw = (s, p, k, a = {}, x = {}) => ({ id: cid(), p, k, a, n: playerOf(s, p).n + 1, ...x });
+  const run = (s, c) => { const r = apply(s, c, { now: NOW, vault }); assert.equal(r.code, 'ok', c.k); return r.state; };
+  const forget = s => { const t = copy(s); t.acks = {}; return t; }; // ricevute ormai uscite dalla lista
+  const replay = (s, c) => { const r = apply(forget(s), c, { now: NOW, vault }); assert.equal(r.code, 'old', c.k); assert.equal(r.changed, false); };
+  let s = lobby(3); const old = [];
+  const go = (p, k, a, x) => { const c = raw(s, p, k, a, x); s = run(s, c); old.push(c); };
+  go(B, 'pawn', { w: 'gatto' }); go(B, 'rename', { name: 'Beppe' }); go(A, 'opt', { exact: true }); go(B, 'pawn', { w: 'uovo' }); go(B, 'rename', { name: 'Bruna' });
+  for (const c of old) replay(s, c);
+  go(A, 'seats'); go(A, 'tap', {}, { st: s.step }); go(A, 'seatUndo'); go(A, 'tap', {}, { st: s.step }); go(A, 'seatReset'); go(A, 'tap', {}, { st: s.step });
+  go(B, 'tap', {}, { st: s.step }); go(A, 'seatSkip', { p: C });
+  for (const c of old) replay(s, c);
+  go(A, 'seatOk'); s = copy(s); playerOf(s, A).bath = 1; go(A, 'bath'); go(A, 'okx', { id: s.extra[0].id }); go(A, 'roll', {}, { st: s.step });
+  for (const c of old) replay(s, c);
+  assert.equal(playerOf(s, B).pawn, 'uovo'); assert.equal(playerOf(s, B).name, 'Bruna'); assert.equal(s.extra.length, 0);
+  // un numero saltato aspetta, non si perde; il conto resta anche con la rivincita e il cambio di arbitro
+  assert.equal(apply(s, raw(s, B, 'leave', {}, { n: playerOf(s, B).n + 2 }), { now: NOW }).code, 'early');
+  assert.equal(playerOf(takeover(s), A).n, playerOf(s, A).n);
+  const end = copy(s); Object.assign(end, { phase: 'end', ph: null, win: A, q: [], extra: [] }); const again = run(end, raw(end, A, 'rematch')); assert.equal(playerOf(again, A).n, playerOf(end, A).n + 1);
 });

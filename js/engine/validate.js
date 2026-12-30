@@ -10,7 +10,7 @@ const ID = /^[psc][A-HJ-NP-Za-km-z2-9]{9}$/;
 export const isId = x => typeof x === 'string' && ID.test(x);
 
 export const CODE_CHARS = 'CDFGHJKMNPQRTVWXY34679';
-export const CODE_LEN = 5;
+export const CODE_LEN = 6;
 const CODE = new RegExp(`^[${CODE_CHARS}]{${CODE_LEN}}$`);
 export const isCode = x => typeof x === 'string' && CODE.test(x);
 
@@ -27,7 +27,7 @@ const TASK_LEN = { land: 2, fly: 3, again: 2, back: 2, pause: 2 };
 
 export function validCmd(m) {
   return isObj(m) && isId(m.p) && isId(m.id) && isStr(m.k, 12)
-    && (m.st === undefined || isInt(m.st, 0, 1e9)) && (m.a === undefined || isObj(m.a)) && JSON.stringify(m.a || {}).length < 900;
+    && (m.st === undefined || isInt(m.st, 0, 1e9)) && (m.n === undefined || isInt(m.n, 0, 1e9)) && (m.at === undefined || isTime(m.at)) && (m.a === undefined || isObj(m.a)) && JSON.stringify(m.a || {}).length < 900;
 }
 
 function validPhase(ph, has) {
@@ -77,7 +77,7 @@ function check(s) {
     if (!isStr(p.name, 48) || !p.name || p.name !== cleanName(p.name)) return false;
     if (p.pawn !== null && (!PAWNS.includes(p.pawn) || pawns.has(p.pawn))) return false;
     if (p.pawn) pawns.add(p.pawn);
-    if (!isInt(p.pos, 0, GOAL) || !isInt(p.sips, 0, 1e6) || !isInt(p.skip, 0, 999) || !isInt(p.beer, 0, 1) || !isInt(p.bath, 0, 1)) return false;
+    if (!isInt(p.pos, 0, GOAL) || !isInt(p.sips, 0, 1e6) || !isInt(p.skip, 0, 999) || !isInt(p.beer, 0, 1) || !isInt(p.bath, 0, 1) || !isInt(p.n, 0, 1e9)) return false;
   }
   const has = id => typeof id === 'string' && ids.has(id);
 

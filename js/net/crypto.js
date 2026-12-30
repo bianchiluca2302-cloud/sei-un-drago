@@ -21,6 +21,9 @@ export async function deriveRoom(code) {
 export class Codec {
   constructor(key) { this.key = key; }
 
+  /** Impronta della busta: i 12 byte casuali, diversi per ogni messaggio. Vale solo dopo un'apertura riuscita. */
+  idOf(bytes) { let s = ''; for (let i = 1; i < 13; i++) s += String.fromCharCode(bytes[i]); return s; }
+
   async seal(channel, obj) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(PROTO + channel) }, this.key, enc.encode(JSON.stringify(obj))));

@@ -11,7 +11,8 @@ export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79
 let uid = 0;
 const codec = { // busta in chiaro: qui si prova la logica, la cifratura ha le sue prove
   async seal(ch, o) { return { id: ++uid, j: JSON.stringify(o) }; },
-  async open(ch, b) { return JSON.parse(b.j); },
+  async open(ch, b) { return b.bad ? null : JSON.parse(b.j); },
+  idOf(b) { return b.id; },
 };
 
 export class Bus {
@@ -32,7 +33,7 @@ export class Bus {
 }
 
 class FakeNet {
-  constructor(bus, room, broken = []) { this.bus = bus; this.room = room; this.on = new Set(); this.offline = false; this.seen = new Set(); this.lastRx = 0; this.stopped = false; this.broken = new Set(broken); }
+  constructor(bus, room, broken = []) { this.bus = bus; this.room = room; this.on = new Set(); this.offline = false; this.lastRx = 0; this.stopped = false; this.broken = new Set(broken); }
   start() { this.bus.brokers.forEach((b, i) => { if (!this.broken.has(i)) setTimeout(() => this.join(b), 100 + this.bus.r() * 500); }); }
   join(b) {
     if (this.stopped || this.offline || b.down || this.on.has(b)) return;
@@ -43,8 +44,6 @@ class FakeNet {
   deliver(b, ch, bytes, retained) {
     if (this.stopped || this.offline || !this.on.has(b)) return;
     this.lastRx = Date.now();
-    if (this.seen.has(bytes.id)) return;
-    this.seen.add(bytes.id);
     this.room.receive(ch, bytes, { retained });
   }
   get up() { return this.offline ? 0 : this.on.size; }
@@ -128,7 +127,7 @@ export class Phone {
 
 export class World {
   constructor(seed, n, opt = {}) {
-    this.seed = seed; this.r = rng(seed); this.code = 'CDFGH'; this.bus = new Bus(this.r, opt); this.dice = new Map(); this.conflicts = []; this.t = 0;
+    this.seed = seed; this.r = rng(seed); this.code = 'CDFGHJ'; this.bus = new Bus(this.r, opt); this.dice = new Map(); this.conflicts = []; this.t = 0;
     this.phones = Array.from({ length: n }, (_, i) => new Phone(this, 'G' + i));
   }
   /** Ogni tiro, identificato da partita e numero progressivo, deve risultare uguale ovunque sia apparso. */

@@ -15,9 +15,21 @@ const HIDDEN_MS = 8000;
 const RESEND_MS = 1400;
 const NOTFOUND_MS = 8000;
 const CMD_MAX_AGE = 15 * 60000;
+const JOIN_SKEW_MS = 180000;
+const SEEN_MAX = 800;
+const SPARE_EPOCHS = 2000;
 
 const vCmp = (a, b) => a[0] - b[0] || a[1] - b[1];
 const ver = s => s ? [s.term, s.rev] : [-1, -1];
+
+/**
+ * Un incarico dura almeno un secondo, quindi il term non puo' correre piu' dell'eta' della stanza. Un valore
+ * gonfiato viene ignorato; chi rientra dopo ore non ha problemi, perche' il confronto e' con l'eta' e non con
+ * l'ultimo valore visto.
+ */
+export function plausibleTerm(term, born, now = Date.now()) {
+  return Number.isInteger(term) && term >= 0 && Math.floor(term / 16) <= SPARE_EPOCHS + Math.min(Math.max(0, now - born), 48 * 3600e3) / 1000;
+}
 
 export class Room {
   /**
@@ -49,6 +61,7 @@ export class Room {
     this.closed = false;
     this.ready = {};
     this.onlineKey = '';
+    this.seen = new Map();
     this.vault = {}; // memoria privata dell'arbitro: non viene mai pubblicata ne' salvata
     this.onError = err => this.on('error', err);
   }
@@ -200,8 +213,13 @@ export class Room {
   // ------------------------------------------------------------ ricezione
 
   async receive(ch, bytes, info) {
+    const key = this.codec.idOf(bytes);
+    if (this.seen.has(key)) return;
     const m = await this.codec.open(ch, bytes);
-    if (!m || this.closed) return;
+    if (!m || this.closed) return;                 // illeggibile: non si segna nulla, la copia buona passera'
+    if (this.seen.has(key)) return;                // aperta nel frattempo da un altro broker
+    this.seen.set(key, 1);
+    if (this.seen.size > SEEN_MAX) this.seen.delete(this.seen.keys().next().value);
     if (m.newer) return this.on('newer', { proto: m.newer });
     try { this.handle(ch, m, info || {}); } catch (err) { this.onError(err); } // un messaggio storto si butta, la partita no
   }
@@ -210,7 +228,8 @@ export class Room {
     if (m.i === this.me.sid) return; // eco dei propri messaggi
     if (ch === 's' && m.t === 'st') {
       if (!validState(m.s) || m.s.code !== this.code) return;
-      if (!info.retained) { this.sawLive = true; if (m.h && typeof m.n === 'number' && Math.abs(m.n - Date.now()) < 864e5) this.newOffset = m.n - Date.now(); }
+      if (!plausibleTerm(m.s.term, m.s.born)) return;
+      if (!info.retained) { this.sawLive = true; if (m.h && Number.isFinite(m.n) && Math.abs(m.n - Date.now()) < 864e5) this.newOffset = m.n - Date.now(); }
       this.adopt(m.s, info);
       return;
     }
@@ -227,15 +246,17 @@ export class Room {
     if (m.t === 'aw') { p.hiddenAt ||= now; this.emitPresence(); return; }
     if (m.t === 'by') {
       p.bye = true; p.h = 0;
-      if (m.l === 1 && this.isHost && playerOf(this.S, m.p)) this.exec({ id: rid('c'), p: m.p, k: 'leave', a: {} });
+      if (m.l === 1 && this.isHost && playerOf(this.S, m.p)) this.exec({ id: rid('c'), p: m.p, k: 'leave', a: {}, n: playerOf(this.S, m.p).n + 1 });
       this.emitPresence(); return;
     }
     if (!Array.isArray(m.v) || !Number.isInteger(m.c)) return;
     if (m.c <= p.c) return; // battito vecchio arrivato tardi
     const fresh = !this.peerAlive(p, now) || p.last === 0;
-    Object.assign(p, { p: m.p, c: m.c, last: now, bye: false, v: [Number(m.v[0]) || 0, Number(m.v[1]) || 0], h: m.h ? 1 : 0 });
+    // Una versione impossibile non conta: resta la presenza, non il numero.
+    const sane = Number.isInteger(m.v[1]) && (m.v[0] === -1 || plausibleTerm(m.v[0], this.S ? this.S.born : this.startedAt - 48 * 3600e3));
+    Object.assign(p, { p: m.p, c: m.c, last: now, bye: false, v: sane ? [m.v[0], m.v[1]] : [-1, -1], h: sane && m.h ? 1 : 0 });
     p.hiddenAt = m.w ? 0 : (p.hiddenAt || now);
-    this.maxTerm = Math.max(this.maxTerm, Math.min(p.v[0], 1e8));
+    if (sane) this.maxTerm = Math.max(this.maxTerm, m.v[0]);
     if (Number.isInteger(m.a) && m.a > this.build) this.on('newer', { build: m.a });
     if (m.q || fresh) { p.askedAt = now; if (this.isHost && vCmp(p.v, ver(this.S)) < 0) this.publishSoon(); if (fresh) this.lastHb = Math.min(this.lastHb, now - HB_MS + 150); }
     this.emitPresence();
@@ -253,12 +274,12 @@ export class Room {
   }
 
   adopt(s, info = {}) {
+    if (this.newOffset !== undefined && !this.isHost) this.offset = this.newOffset;
     this.maxTerm = Math.max(this.maxTerm, s.term);
     if (vCmp(ver(s), ver(this.S)) <= 0) return;
     const old = this.S;
     if (this.isHost && s.term > old.term) { this.role = 'guest'; clearTimeout(this.pubTimer); this.pubTimer = null; }
     else if (this.isHost) return;
-    if (this.newOffset !== undefined) this.offset = this.newOffset;
     this.S = s;
     this.store.save(s);
     if (old && old.term !== s.term) this.requeue();
@@ -293,15 +314,23 @@ export class Room {
     this.outbox = this.outbox.filter(o => now - o.at < CMD_MAX_AGE);
     if (this.isHost) {
       if (!this.hostReady()) return;
-      for (const o of [...this.outbox]) this.exec(o.cmd);
+      for (const o of [...this.outbox]) this.exec(this.numbered(o.cmd, 0));
       return;
     }
     if (!this.connected) return;
-    for (const o of this.outbox) if (force || now - o.sent >= RESEND_MS) { o.sent = now; this.send('m', { t: 'cmd', i: this.me.sid, cmd: o.cmd }); }
+    this.outbox.forEach((o, i) => { if (force || now - o.sent >= RESEND_MS) { o.sent = now; this.send('m', { t: 'cmd', i: this.me.sid, cmd: this.numbered(o.cmd, i) }); } });
+  }
+
+  /** Numero progressivo calcolato all'invio dallo stato piu' recente: la coda resta in ordine anche dopo una ricarica. */
+  numbered(cmd, i) {
+    const p = this.S && playerOf(this.S, this.me.pid);
+    return p ? { ...cmd, n: p.n + 1 + i } : { ...cmd, at: this.now() };
   }
 
   onCmd(cmd, sid) {
     if (!this.hostReady()) return;
+    // Chi non e' ancora al tavolo non ha un numero progressivo: vale solo una richiesta fatta da poco.
+    if (!playerOf(this.S, cmd.p) && !(Math.abs(Date.now() - cmd.at) < JOIN_SKEW_MS)) return;
     this.exec(cmd, sid);
   }
 
@@ -309,7 +338,8 @@ export class Room {
   exec(cmd, sid) {
     const r = apply(this.S, cmd, this.env());
     if (r.changed) this.commit(r.state);
-    else if (r.code === 'dup') this.publishSoon();
+    else if (r.code === 'dup' || r.code === 'old') this.publishSoon(); // chi manda e' rimasto indietro
+    if (r.code === 'early' || r.code === 'old') return;
     if (sid && !playerOf(this.S, cmd.p)) this.send('m', { t: 're', i: this.me.sid, to: sid, id: cmd.id, k: cmd.k, code: r.code });
     if (cmd.p === this.me.pid) {
       if (r.changed) this.collectAcks();
@@ -387,7 +417,7 @@ export class Room {
     if (s.ph && s.ph.until) s.ph.until -= this.offset;
     this.offset = 0; this.newOffset = undefined;
     const old = this.S;
-    Object.assign(s, { term, rev: this.S.rev + 1, host: this.me.pid });
+    Object.assign(s, { term, rev: 0, host: this.me.pid }); // il term nuovo basta a renderlo il piu' recente
     this.S = s; this.role = 'host'; this.maxTerm = term; this.lostSince = 0; this.hostSince = Date.now(); this.kept = undefined;
     this.store.save(s);
     this.publish(); this.heartbeat();
@@ -453,7 +483,7 @@ export class Room {
     const bye = await this.codec.seal('m', { ...this.base('by'), c: 1e9, l: 1 });
     if (this.member) {
       if (this.isHost) {
-        const r = apply(this.S, { id: rid('c'), p: this.me.pid, k: 'leave', a: {} }, this.env());
+        const r = apply(this.S, this.numbered({ id: rid('c'), p: this.me.pid, k: 'leave', a: {} }, 0), this.env());
         if (r.changed) {
           const left = r.state.players.length;
           this.S = { ...r.state, rev: this.S.rev + 1, term: this.S.term, host: this.me.pid };

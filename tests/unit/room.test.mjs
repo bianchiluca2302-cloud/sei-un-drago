@@ -58,6 +58,8 @@ test('tutti ricaricano insieme, host compreso: vince lo stato piu recente', asyn
   await w.setup();
   for (let k = 0; k < 6; k++) {
     await w.run(5000 + w.r() * 6000);
+    for (const p of w.phones) p.auto = false;
+    await w.until(() => w.same() && w.phones.every(p => !p.room.outbox.length), 15000, 'niente in viaggio');
     const best = w.phones.map(p => p.S).sort((a, b) => b.term - a.term || b.rev - a.rev)[0];
     for (const p of w.phones) p.close({ abrupt: k % 2 === 0 });
     await w.run(k * 700);
@@ -74,12 +76,12 @@ test('un solo telefono con lo stato aggiornato basta a riportare avanti gli altr
   w = new World(6, 3);
   await w.setup(); await w.run(5000);
   const [a, b, c] = w.phones; const oldA = JSON.parse(JSON.stringify(a.S));
-  await w.run(20000); const rev = c.S.rev;
+  await w.run(20000); const turn = c.S.turnNo; const players = JSON.parse(JSON.stringify(c.S.players));
   for (const p of w.phones) { p.close({ abrupt: true }); p.auto = false; }
   for (const x of w.bus.brokers) x.retained = null;
   a.disk.S = oldA; b.disk.S = JSON.parse(JSON.stringify(oldA));
   a.open(); b.open(); c.open(); await converged(w);
-  assert.ok(a.S.rev > rev); assert.deepEqual(a.S.players, c.S.players);
+  assert.ok(turn > oldA.turnNo); assert.ok(a.S.turnNo >= turn); assert.deepEqual(a.S.players, c.S.players); assert.ok(a.S.players.every((p, i) => p.sips >= players[i].sips));
 });
 
 test('rete staccata: i tocchi fatti offline arrivano dopo, una volta sola', async () => {

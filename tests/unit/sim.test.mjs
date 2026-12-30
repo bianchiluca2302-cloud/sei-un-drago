@@ -32,9 +32,9 @@ function playGame(n, seed, exact, chaos) {
     if (s.turnNo !== turnNo) { turnNo = s.turnNo; perTurn = 0; }
     maxPerTurn = Math.max(maxPerTurn, ++perTurn);
     if (s.ph.c) cells.add(s.ph.c);
-    if (r() < 0.02) { const b = s.players.find(p => p.bath); if (b) { s = apply(s, { id: cid(), p: b.id, k: 'bath' }, env(now)).state; } }
-    if (s.extra.length && r() < 0.5) { const x = s.extra[0]; s = apply(s, { id: cid(), p: x.p, k: 'okx', a: { id: x.id } }, env(now)).state; assert.ok(validState(s)); continue; }
-    const m = { id: cid(), st: s.step, a: {}, ...moveFor(s, r) };
+    if (r() < 0.02) { const b = s.players.find(p => p.bath); if (b) { s = apply(s, { id: cid(), p: b.id, k: 'bath', n: b.n + 1 }, env(now)).state; } }
+    if (s.extra.length && r() < 0.5) { const x = s.extra[0]; s = apply(s, { id: cid(), p: x.p, k: 'okx', a: { id: x.id }, n: playerOf(s, x.p).n + 1 }, env(now)).state; assert.ok(validState(s)); continue; }
+    const m = { id: cid(), st: s.step, a: {}, ...moveFor(s, r) }; m.n = playerOf(s, m.p).n + 1;
     now += 1500;
     const res = apply(s, m, env(now));
     assert.equal(res.code, 'ok', JSON.stringify([m, s.ph]));
@@ -44,9 +44,10 @@ function playGame(n, seed, exact, chaos) {
       past.push(m);
       if (past.length > 30) {
         const old = past.shift(); const before = res.state;
-        const late = apply(before, { ...old, id: cid() }, env(now));
-        const strip = x => JSON.stringify({ ...x, acks: 0, upd: 0 });
-        if (old.k !== 'ok') assert.equal(strip(late.state), strip(before), 'un comando vecchio non deve cambiare nulla: ' + old.k);
+        const late = apply(before, { ...old, id: cid(), n: playerOf(before, old.p).n + 1 }, env(now));
+        assert.equal(apply(before, old, env(now)).changed, false, 'un messaggio vecchio ripetuto non si esegue');
+        const strip = x => JSON.stringify({ ...x, acks: 0, upd: 0, players: x.players.map(p => ({ ...p, n: 0 })) });
+        if (old.k !== 'ok') assert.ok(strip(late.state) === strip(before), 'un comando vecchio non deve cambiare nulla: ' + old.k);
       }
     }
     s = res.state;
@@ -77,14 +78,14 @@ test('il dado e equo e uguale per qualunque arbitro', () => {
   assert.equal(Object.keys(pair).length, 36); assert.ok(Math.max(...Object.values(pair)) < 2300 && Math.min(...Object.values(pair)) > 1700);
 });
 test('due arbitri che eseguono lo stesso tiro sullo stesso stato ottengono la stessa partita', () => {
-  const s = started(4); const m = { id: 'cUGUALEEEE', p: s.turn, k: 'roll', st: s.step };
+  const s = started(4); const m = { id: 'cUGUALEEEE', p: s.turn, k: 'roll', st: s.step, n: playerOf(s, s.turn).n + 1 };
   const a = apply(s, m, { now: NOW }).state, b = apply(JSON.parse(JSON.stringify(s)), m, { now: NOW }).state;
   assert.deepEqual(a, b);
 });
 test('doppio tocco sul dado: un solo tiro', () => {
   let s = started(3); const st = s.step; const who = s.turn;
-  const one = apply(s, { id: 'cTAPPPPPPP', p: who, k: 'roll', st }, { now: NOW }).state;
-  const two = apply(one, { id: 'cTAPPPPPPQ', p: who, k: 'roll', st }, { now: NOW });
+  const one = apply(s, { id: 'cTAPPPPPPP', p: who, k: 'roll', st, n: playerOf(s, who).n + 1 }, { now: NOW }).state;
+  const two = apply(one, { id: 'cTAPPPPPPQ', p: who, k: 'roll', st, n: playerOf(one, who).n + 1 }, { now: NOW });
   assert.equal(two.code, 'stale'); assert.equal(two.state.fx.filter(f => f.k === 'die').length, 1);
   assert.equal(playerOf(two.state, who).pos, playerOf(one, who).pos);
 });

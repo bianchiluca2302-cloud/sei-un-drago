@@ -14,7 +14,7 @@ export const vault = {};
 
 /** Invia un comando e pretende un esito preciso; controlla sempre che lo stato resti valido. */
 export function send(s, p, k, a = {}, opts = {}) {
-  const cmd = { id: opts.id || cid(), p, k, a };
+  const cmd = { id: opts.id || cid(), p, k, a, n: opts.n ?? (playerOf(s, p)?.n ?? 0) + 1 };
   if (!opts.noStep) cmd.st = opts.st ?? s.step;
   const before = JSON.stringify(s);
   const r = apply(s, cmd, { now: opts.now ?? NOW, online: opts.online ?? null, vault: opts.vault || vault, onError: err => { throw err; } });
@@ -25,7 +25,7 @@ export function send(s, p, k, a = {}, opts = {}) {
 }
 
 export function lobby(count, { seed = 'seme' } = {}) {
-  let s = newRoom({ code: 'CDFGH', id: IDS[0], name: NAMES[0], seed, now: NOW });
+  let s = newRoom({ code: 'CDFGHJ', id: IDS[0], name: NAMES[0], seed, now: NOW });
   for (let i = 1; i < count; i++) s = send(s, IDS[i], 'join', { name: NAMES[i] });
   return s;
 }
