@@ -2,16 +2,16 @@
 
 ## Copia e incolla questo messaggio
 
-Aggiornato il 30 dicembre 2026, ore 21:45.
+Aggiornato il 30 dicembre 2026, ore 23:20.
 
 ```text
-Continua il lavoro su https://github.com/bianchiluca2302-cloud/sei-un-drago. Scarica le ultime modifiche, leggi CLAUDE.md, HANDOFF.md e le richieste aperte #1 e #2.
+Continua il lavoro su https://github.com/bianchiluca2302-cloud/sei-un-drago. Scarica le ultime modifiche, leggi CLAUDE.md, HANDOFF.md e la richiesta aperta #2.
 
 Fai le cose in quest'ordine:
 
-1. Fai aprire il gioco dal telefono: è la cosa più urgente. Controlla se https://bianchiluca2302-cloud.github.io/sei-un-drago/ risponde. Se dà ancora 404, pubblicalo dal mio account GitHub con un fork e GitHub Pages: hai il mio consenso. Prova il link e poi mandamelo.
+1. Controlla se https://bianchiluca2302-cloud.github.io/sei-un-drago/ risponde. Se dà ancora 404, pubblicalo dal mio account GitHub con un fork e GitHub Pages: hai il mio consenso. Prova il link e poi mandamelo.
 
-2. Chiudi la richiesta #1, il tocco sulle caselle. Non aspettare i collaudi di GitHub Actions: sono fermi in coda. Fai le prove sul computer con Google Chrome: npm test, tests/e2e/tocchi.mjs, tests/e2e/partita.mjs e tests/e2e/resistenza.mjs. Se passano, uniscila a main, lancia npm run release e pubblica.
+2. Fai il controllo generale descritto al punto 1 dei "Prossimi passi" di HANDOFF.md: cerca cose che non tornano, correggile, riprovale e pubblica.
 
 3. Fammi fare una prova con 2 o 3 telefoni veri e correggi quello che non va.
 
