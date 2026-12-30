@@ -135,3 +135,8 @@ Home viola-blu piatto con schede bianche molto tonde e pulsante giallo tenue con
 - Il codice breve è in teoria indovinabile da chi registra il traffico dei broker.
 - Restano rilievi minori su `room.js` (controllo di `born` prima di `leftover()`, orologio preso dal battito): richiedono un invitato malintenzionato.
 - Se si pubblica durante una partita, chi ha la pagina aperta continua. Una partita mista tra versione 3 e 4 non è stata provata.
+
+
+## Versione 5 (30 dicembre 2026), superata dalla 6
+
+Percorso a corsia, due tasti nell'avviso, ordine dei posti. Node 115 su 115, partita al turno 128, rientro e rete 11 su 11.

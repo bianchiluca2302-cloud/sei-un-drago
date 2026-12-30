@@ -1,6 +1,6 @@
 # HANDOFF: Sei un drago
 
-Aggiornato il 30 dicembre 2026, dopo il controllo generale. La storia precedente è in `HANDOFF_ARCHIVIO.md`.
+Aggiornato il 31 dicembre 2026, dopo il controllo generale. La storia precedente è in `HANDOFF_ARCHIVIO.md`.
 
 Se la persona dice **"continua"** o **"riprendi"**, parti dal primo dei "Prossimi passi" non ancora fatto.
 
@@ -19,9 +19,11 @@ Richieste di Luca, tutte valide:
 - Ricaricando o uscendo si resta connessi, con tutte le precauzioni utili a un gioco così.
 - Tabellone nello stile di Monopoly GO. Menu nello stile dell'app Playus.
 
-## Stato attuale: versione 6, NON ancora salvata in git né pubblicata
+## Stato attuale: versione 6, salvata su GitHub e servita dal link temporaneo
 
-Controllo generale fatto: schermate guardate a 360x640 e 390x844 con 2, 4 e 12 giocatori, caselle provate per tipo. Correzioni scritte e `npm run release` già eseguito (versione 6). `npm test` 116 su 116.
+Controllo generale fatto: schermate guardate a 360x640 e 390x844 con 2, 4 e 12 giocatori, caselle provate per tipo. Prove della 6, tutte passate: `npm test` 116 su 116, `ordine`, `tocchi`, `resistenza` 11 su 11, partita intera con rivincita, 0 errori in console.
+
+Non provate a schermo (solo lette nel codice): "Cambia ordine" che si chiude e il testo dell'avviso in sospeso.
 
 Corretto:
 - "Passo" tolto dal motore (`ok`, `okx`, validatore).
@@ -36,8 +38,8 @@ Corretto:
 | Parte | Stato |
 |---|---|
 | Regole, rete, lobby, posti, rientro, menu | fatto e provato |
-| Correzioni della 6 | scritte, prove nel browser da chiudere |
-| Link temporaneo dal PC di Luca | serve ancora la versione 5 |
+| Correzioni della 6 | fatte e provate |
+| Link temporaneo dal PC di Luca | versione 6 |
 | GitHub Pages | **bloccato**, 404 |
 | Tabellone 3D | non pronto: ramo `tabellone-3d` e richiesta #2 (`fix/recupero-3d`) |
 | Prova su telefoni veri | nessun esito riferito |
@@ -46,17 +48,16 @@ Lasciati apposta: "Preferisco bere" sul bacio; nomi molto larghi tagliati con i 
 
 ## Prossimi passi
 
-1. **Chiudere la versione 6:** eseguire `ordine.mjs`, `tocchi.mjs`, `resistenza.mjs` e `partita.mjs` (esiti non ancora letti), poi commit, push e aggiornamento del link temporaneo (sotto).
-2. Prova con 2 o 3 telefoni veri, iPhone e Android, anche su rete cellulare.
-3. Far partire GitHub Pages (sotto).
-4. Tabellone 3D: portarci anche il percorso a corsia (`drawPath` in `js/gfx/tiles.js` è solo per il 2D). Pubblicarlo solo se passa mondo, partita e resistenza.
+1. Prova con 2 o 3 telefoni veri, iPhone e Android, anche su rete cellulare.
+2. Far partire GitHub Pages (sotto).
+3. Tabellone 3D: portarci anche il percorso a corsia (`drawPath` in `js/gfx/tiles.js` è solo per il 2D). Pubblicarlo solo se passa mondo, partita e resistenza.
 
 Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.mjs <giocatori>`, poi `python tests/e2e/out/tavole.py <giocatori>`; `tests/e2e/out/due.mjs` prova l'abbandono in due (`SUD_MOCK_MQTT=1`).
 
 ## Link per giocare e pubblicazione
 
 - **Temporaneo:** https://restaurant-beach-yea-minor.trycloudflare.com/sei-un-drago/ Vive finché sul PC di Luca restano accesi `server.mjs` e `cloudflared`, staccati dalla chat. Cartella `Projects\_build_tmp\drago-pubblico`, numeri dei processi in `processi.txt`. Chiuderli quando Luca dice "chiudi il link".
-- **Aggiornarlo a una versione nuova:** `npm run release`, commit, svuotare e riempire `drago-pubblico\sito` con `git archive HEAD index.html sw.js manifest.webmanifest js css vendor assets fonts`, riavviare **solo** `server.mjs` (tiene i file in memoria). Se si riavvia `cloudflared` l'indirizzo cambia.
+- **Aggiornarlo a una versione nuova:** `npm run release`, commit, `git archive --format=zip -o v.zip HEAD index.html sw.js manifest.webmanifest js css vendor assets fonts` e `Expand-Archive -Force` sopra `drago-pubblico\sito`, riavviare **solo** `server.mjs` (tiene i file in memoria). Se si riavvia `cloudflared` l'indirizzo cambia.
 - **Se serve un indirizzo nuovo:** `cloudflared tunnel --config vuoto.yml --no-autoupdate --protocol http2 --url http://127.0.0.1:8791`. Il nome può metterci 5-20 minuti ad attivarsi: non chiuderlo prima.
 - **GitHub Pages:** modalità `workflow`, si avvia con `gh workflow run pubblica.yml -R bianchiluca2302-cloud/sei-un-drago -f macchina=ubuntu-latest`. Dalle 19:57 del 30 dicembre ogni lavoro resta `queued`. In coda ce ne sono due della versione 4: annullarli e rilanciare quando la coda si sblocca.
 - `npm run release` va fatto **prima di ogni pubblicazione**, altrimenti i telefoni mescolano file vecchi e nuovi.
