@@ -31,7 +31,9 @@ Novità:
 - `players[].sex`, `.st` (conti) e `.h` (casella ogni `s.hs` turni, al massimo circa 40 punti) sono nello stato. Schermata in `js/ui/stats.js`.
 - Una partita salvata con la 7 si riprende. Mista tra telefoni con la 7 e con la 8 non provata: far ricaricare tutti.
 
-Prove della 8: ESITI
+Prove della 8, tutte passate: `npm test` 118 su 118; sui broker veri partita intera con 448 facce del dado e 0 errori in console, resistenza 11 su 11 (a gruppi, in parallelo). `mondo` 11 su 11, `ordine` e `tocchi` fatti prima di due ultimi ritocchi (avviso e porta), non ripetuti dopo. Schermate guardate con 4 e 12 giocatori.
+
+Due difetti trovati dalle prove e corretti: l'avviso si apriva ingrandendosi e un tocco rapido finiva su "Abbandono" (ora solo dissolvenza, i tasti non si muovono); alla porta di una partita in corso il sesso veniva chiesto due volte e "Siediti" copriva i posti.
 
 Non provate: telefoni veri; "Cambia ordine" che si chiude e il testo dell'avviso in sospeso (solo letti nel codice).
 
@@ -81,6 +83,7 @@ Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.
 ## Cosa non ha funzionato
 
 - GitHub Actions con lavori fermi in coda: annullare, rilanciare e cambiare macchina non serve, si aspetta (controllare githubstatus.com).
+- Prove in parallelo: `resistenza.mjs solo=...` a gruppi accanto a `partita.mjs` va bene e fa emergere i difetti da telefono lento.
 - Commenti `//` dentro le funzioni scritte su una riga sola (`flat.js`, `director.js`): mangiano il resto della riga. `npm test` non se ne accorge, usare `node --check`.
 - Un test della stanza ("host che cade di continuo", `kills > 5`) è fallito una volta sola, poi 4 giri puliti.
 - Collegamenti Cloudflare chiusi dopo pochi minuti perché "il nome non esiste": bastava aspettare.
@@ -93,3 +96,4 @@ Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.
 - "Abbandono" chiede conferma, poi si esce davvero e gli altri continuano.
 - Limiti accettati: chi ha il codice e modifica il programma può fingersi un altro o leggere le risposte della 69; il codice breve è in teoria indovinabile.
 - Il repo è pubblico: niente email personali, chiavi o foto di persone.
+- Giuseppe (`giusencas3`) tolto dai collaboratori il 31 dicembre, su richiesta di Luca. Il suo fork non contiene nulla che serva; il suo sito mostra ancora la versione 4 e può spegnerlo solo lui.
