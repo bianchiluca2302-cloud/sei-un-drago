@@ -69,7 +69,7 @@ export function Waiting({ app }) {
 /** Alla porta: scelta del nome se e' occupato, del posto se si gioca gia', o ritorno al proprio posto. */
 export function Gate({ app, S }) {
   const { room } = app.ses; const on = room.online();
-  const [name, setName] = useState(app.name); const [err, setErr] = useState(null); const [after, setAfter] = useState(null); const [back, setBack] = useState(null); const [noSex, setNoSex] = useState(null);
+  const [name, setName] = useState(app.name); const [err, setErr] = useState(null); const [after, setAfter] = useState(null); const [back, setBack] = useState(null); const [noSex, setNoSex] = useState(null); const [askSex] = useState(!app.sex); // scelto entrando: qui si chiede solo se manca
   const away = S.players.filter(p => !on.has(p.id)); const playing = S.phase === 'play' || S.phase === 'end'; const full = S.players.length >= MAX_PLAYERS;
   const n = cleanName(name); const twin = n && S.players.find(p => sameName(p.name, n)); const busy = room.pending('join') || room.pending('claim');
   const problem = app.gate?.code === 'name' && twin ? `C’è già ${twin.name} al tavolo: aggiungi qualcosa per distinguervi.` : err;
@@ -80,7 +80,7 @@ export function Gate({ app, S }) {
     <${Brand}><button type="button" class="ghost" aria-label="Torna all’inizio" onClick=${() => app.goHome()}><${Icon} n="close" s=${26} /></button><//>
     <section class="poster plain-card"><div class="gate-h"><${Faces} ids=${S.players.map(p => p.pawn)} s=${42} max=${6} /><${Pill}>${S.code}<//></div>
       <h2>${full ? 'Il tavolo è pieno' : playing ? 'Si gioca già: siediti' : 'Siediti al tavolo'}</h2><p>${full ? 'Si gioca al massimo in dodici.' : playing ? 'Scegli tra chi sei seduto: parti da START e tiri quando tocca a te.' : `Ci sono ${S.players.map(p => p.name).join(', ')}.`}</p>
-      ${!full && html`<${NameField} value=${name} error=${problem} onInput=${v => { setName(v); setErr(null); app.gate = null; }} onEnter=${go} /><${SexField} value=${app.sex} error=${noSex} onPick=${v => { app.setSex(v); setNoSex(null); }} />`}
+      ${!full && html`<${NameField} value=${name} error=${problem} onInput=${v => { setName(v); setErr(null); app.gate = null; }} onEnter=${go} />${askSex && html`<${SexField} value=${app.sex} error=${noSex} onPick=${v => { app.setSex(v); setNoSex(null); }} />`}`}
       ${twin && !on.has(twin.id) && html`<button type="button" class="row me-again" disabled=${busy} onClick=${() => app.askSeat(twin.id)}><${Avatar} id=${twin.pawn} s=${44} /><span><b>${twin.name} sei tu?</b><small>Riprendi il tuo posto</small></span><${Icon} n="chevron" s=${22} /></button>`}
       ${!full && playing && html`<h3>Tra chi siedi?</h3><div class="gaps">${S.players.map(p => { const l = playerOf(S, leftOf(S, p.id)); return html`<button type="button" key=${p.id} class=${cx('gap', after === p.id && 'on')} aria-pressed=${after === p.id} onClick=${() => { setAfter(p.id); setErr(null); }}>
         <span class="gap-p"><${Avatar} id=${l.pawn} s=${42} /><${Name} t=${l.name} w=${92} /><small>alla tua sinistra</small></span><i class="you">tu</i><span class="gap-p"><${Avatar} id=${p.pawn} s=${42} /><${Name} t=${p.name} w=${92} /><small>alla tua destra</small></span></button>`; })}</div>`}

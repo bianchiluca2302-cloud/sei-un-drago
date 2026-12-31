@@ -1,6 +1,6 @@
 # HANDOFF: Sei un drago
 
-Aggiornato il 31 dicembre 2026, con la versione 7 (tabellone 3D). La storia precedente è in `HANDOFF_ARCHIVIO.md`.
+Aggiornato il 31 dicembre 2026, con la versione 8 (correzioni di Luca). La storia precedente è in `HANDOFF_ARCHIVIO.md`.
 
 Se la persona dice **"continua"** o **"riprendi"**, parti dal primo dei "Prossimi passi" non ancora fatto.
 
@@ -17,24 +17,29 @@ Richieste di Luca, tutte valide:
 - **Nell'avviso solo due tasti: "Ho bevuto" e "Abbandono".** Niente "passo" o "bevo acqua".
 - **Percorso capibile: corsia continua con bordo nero** tra una corsia e l'altra, non caselle staccate tutte uguali.
 - Ricaricando o uscendo si resta connessi, con tutte le precauzioni utili a un gioco così.
+- **Chi è vicino e chi è di fronte si ricava dal giro dei posti**, senza chiederlo.
+- **Accanto al nome si sceglie maschio o femmina**, per le caselle che lo richiedono.
+- **In home il riquadro col drago c'è solo se c'è una partita da riprendere.**
+- **A fine partita, statistiche e andamento di ogni giocatore.**
 - Tabellone nello stile di Monopoly GO. Menu nello stile dell'app Playus.
 
-## Stato attuale: versione 7, online su GitHub Pages e sul link temporaneo
+## Stato attuale: versione 8
 
-Il tabellone 3D è acceso (`WORLD = true`), con la corsia continua e i muri neri. `?2d` nell'indirizzo forza il 2D; senza WebGL, o dopo due errori di disegno, si passa al 2D da soli.
+Novità:
+- Caselle 2 e 3: beve chi siede accanto; destra e sinistra sono ugualmente vicine, quindi tra le due decide la sorte (`nearOf`). Casella 4: chi è opposto; con tavolo dispari sono in due alla pari e decide la sorte. Caselle 7 e 67: tutti quelli nel terzo di tavolo opposto (`facingOf`).
+- Caselle 10 e 19 automatiche; la 15 fa scegliere solo tra le ragazze. Se di qualcuno il sesso non si sa (partita cominciata con la 7) si chiede come prima.
+- `players[].sex`, `.st` (conti) e `.h` (casella ogni `s.hs` turni, al massimo circa 40 punti) sono nello stato. Schermata in `js/ui/stats.js`.
+- Una partita salvata con la 7 si riprende. Mista tra telefoni con la 7 e con la 8 non provata: far ricaricare tutti.
 
-Prove, tutte passate:
-- sui broker veri, col 3D prima del cambio di numero: partita intera con rivincita (125 turni, 552 facce del dado, 0 errori in console) e `resistenza --animata` 11 su 11;
-- sulla 7: `npm test` 116 su 116 e `mondo` 11 su 11; dal link pubblico solo la ricarica di tutti insieme;
-- prima del cambio di numero: `tocchi`, `ordine`, giro fotografico con 12 giocatori (rete simulata).
+Prove della 8: ESITI
 
-Non provate: telefoni veri (il 3D è stato misurato solo in Chrome sul PC); "Cambia ordine" che si chiude e il testo dell'avviso in sospeso (solo letti nel codice).
+Non provate: telefoni veri; "Cambia ordine" che si chiude e il testo dell'avviso in sospeso (solo letti nel codice).
 
 | Parte | Stato |
 |---|---|
 | Regole, rete, lobby, posti, rientro, menu | fatto e provato |
 | Tabellone 3D a corsia | fatto e provato in Chrome |
-| GitHub Pages e link temporaneo | versione 7 |
+| GitHub Pages e link temporaneo | versione 8 |
 | Prova su telefoni veri | nessun esito riferito |
 
 Lasciati apposta: "Preferisco bere" sul bacio; nomi molto larghi tagliati con i puntini. Visto e non toccato: nel 3D il drago copre in parte la scritta "Sei un drago" e le caselle subito dietro.
@@ -44,7 +49,7 @@ Lasciati apposta: "Preferisco bere" sul bacio; nomi molto larghi tagliati con i 
 1. Prova con 2 o 3 telefoni veri, iPhone e Android, anche su rete cellulare. Guardare soprattutto se il 3D è fluido; se no, `?2d` o `WORLD = false`.
 2. La richiesta #2 (`fix/recupero-3d`) è ormai dentro `main`: chiudere lei e i rami vecchi solo se Luca lo conferma.
 
-Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.mjs <giocatori>`, poi `python tests/e2e/out/tavole.py <giocatori>`; `tests/e2e/out/due.mjs` prova l'abbandono in due (`SUD_MOCK_MQTT=1`).
+Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.mjs <giocatori>`, poi `python tests/e2e/out/tavole.py <giocatori>`; `tests/e2e/out/v8.mjs <giocatori>` fotografa home, nome e statistiche; `tests/e2e/out/due.mjs` prova l'abbandono in due (`SUD_MOCK_MQTT=1`).
 
 ## Link per giocare e pubblicazione
 
@@ -84,7 +89,7 @@ Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.
 
 - Si vince raggiungendo o superando la fine; il tiro esatto è un'opzione in lobby.
 - Ordine dei posti = turni. Chi viene dopo sta alla tua **sinistra**. Il primo della lista comincia.
-- Caselle personali: ognuno risponde dal suo telefono, nessun profilo.
+- Caselle personali: ognuno risponde dal suo telefono. Unica eccezione, chiesta da Luca: maschio o femmina si sceglie all'ingresso.
 - "Abbandono" chiede conferma, poi si esce davvero e gli altri continuano.
 - Limiti accettati: chi ha il codice e modifica il programma può fingersi un altro o leggere le risposte della 69; il codice breve è in teoria indovinabile.
 - Il repo è pubblico: niente email personali, chiavi o foto di persone.
