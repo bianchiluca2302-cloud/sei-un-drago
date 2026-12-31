@@ -41,7 +41,7 @@ Non provate: telefoni veri; "Cambia ordine" che si chiude e il testo dell'avviso
 |---|---|
 | Regole, rete, lobby, posti, rientro, menu | fatto e provato |
 | Tabellone 3D a corsia | fatto e provato in Chrome |
-| GitHub Pages e link temporaneo | versione 8 |
+| GitHub Pages | versione 8, provata dal link pubblico con la ricarica di tutti insieme |
 | Prova su telefoni veri | nessun esito riferito |
 
 Lasciati apposta: "Preferisco bere" sul bacio; nomi molto larghi tagliati con i puntini. Visto e non toccato: nel 3D il drago copre in parte la scritta "Sei un drago" e le caselle subito dietro.
@@ -55,10 +55,9 @@ Giro fotografico riutilizzabile (cartella non in git): `node tests/e2e/out/giro.
 
 ## Link per giocare e pubblicazione
 
-- **Temporaneo:** https://restaurant-beach-yea-minor.trycloudflare.com/sei-un-drago/ Vive finché sul PC di Luca restano accesi `server.mjs` e `cloudflared`, staccati dalla chat. Cartella `Projects\_build_tmp\drago-pubblico`, numeri dei processi in `processi.txt`. Chiuderli quando Luca dice "chiudi il link".
-- **Aggiornarlo a una versione nuova:** `npm run release`, commit, `git archive --format=zip -o v.zip HEAD index.html sw.js manifest.webmanifest js css vendor assets fonts` e `Expand-Archive -Force` sopra `drago-pubblico\sito`, riavviare **solo** `server.mjs` (tiene i file in memoria). Se si riavvia `cloudflared` l'indirizzo cambia.
-- **Se serve un indirizzo nuovo:** `cloudflared tunnel --config vuoto.yml --no-autoupdate --protocol http2 --url http://127.0.0.1:8791`. Il nome può metterci 5-20 minuti ad attivarsi: non chiuderlo prima.
-- **GitHub Pages:** https://bianchiluca2302-cloud.github.io/sei-un-drago/ Si pubblica a mano: `gh workflow run pubblica.yml -R bianchiluca2302-cloud/sei-un-drago -f macchina=ubuntu-latest`. La coda ferma del 30 dicembre si è sbloccata da sola.
+- **Link fisso, da usare sempre (GitHub Pages):** https://bianchiluca2302-cloud.github.io/sei-un-drago/ Si pubblica a mano: `gh workflow run pubblica.yml -R bianchiluca2302-cloud/sei-un-drago -f macchina=ubuntu-latest`. La coda ferma del 30 dicembre si è sbloccata da sola.
+- **Link temporaneo: morto dal 31 dicembre.** Cloudflare ha eliminato il tunnel ("Tunnel not found"), l'indirizzo restaurant-beach-yea-minor non esiste più. Sul PC di Luca restano accesi a vuoto `server.mjs` e `cloudflared` (numeri in `Projects\_build_tmp\drago-pubblico\processi.txt`): si chiudono quando lo dice Luca.
+- **Se servisse un link di riserva:** file della versione in `drago-pubblico\sito`, `server.mjs` acceso, poi `cloudflared tunnel --config vuoto.yml --no-autoupdate --protocol http2 --url http://127.0.0.1:8791`. Il nome può metterci 5-20 minuti ad attivarsi e può sparire dopo qualche ora.
 - `npm run release` va fatto **prima di ogni pubblicazione**, altrimenti i telefoni mescolano file vecchi e nuovi.
 
 ## Dove sta cosa
