@@ -24,7 +24,7 @@ const hashCode = () => { const c = onlyCode(decodeURIComponent(location.hash.sli
 const quiet = () => ({ sheet: null, trouble: null, waiting: null, gate: null, claim: null, wish: null, inactive: false, wide: false, wantJoin: null, creating: null, rolling: -1, doneExtra: new Set(), asked: new Set(), cheered: false });
 
 class App {
-  constructor() { Object.assign(this, quiet(), { name: disk.get('name', '') || '', ses: null, dir: null, view: null, invite: null, back: null, newer: false, toasts: [], tick: 0, lost: 0 }); }
+  constructor() { Object.assign(this, quiet(), { name: disk.get('name', '') || '', sex: disk.get('sex', null), ses: null, dir: null, view: null, invite: null, back: null, newer: false, toasts: [], tick: 0, lost: 0 }); }
 
   // ---------------------------------------------------------------- disegno
   draw() { if (this.tick) return; this.tick = 1; const go = () => { if (!this.tick) return; this.tick = 0; this.paint(); }; requestAnimationFrame(go); setTimeout(go, 120); }
@@ -47,6 +47,7 @@ class App {
     this.draw();
   }
   setName(n) { this.name = n; disk.set('name', n); }
+  setSex(x) { this.sex = x; disk.set('sex', x); this.draw(); }
   clearInvite() { this.invite = null; history.replaceState(null, '', location.pathname); this.draw(); }
 
   enter(code, saved = null, extra = {}) {
@@ -65,12 +66,12 @@ class App {
     const iv = setInterval(() => {
       if (this.ses !== ses || ses.closed) return clearInterval(iv); const { room } = ses;
       if (room.S) { clearInterval(iv); return this.create(name); } // codice gia' in uso: se ne prova un altro
-      if (room.connected && Date.now() - room.upSince > 900) { clearInterval(iv); this.creating = null; room.create(name, seed); ses.keep = true; ses.persist(); } else if (Date.now() - t0 > 14000) { clearInterval(iv); this.trouble = { title: 'Niente connessione', text: 'Controlla la rete del telefono e riprova.', retry: () => this.create(name) }; this.draw(); }
+      if (room.connected && Date.now() - room.upSince > 900) { clearInterval(iv); this.creating = null; room.create(name, seed, this.sex); ses.keep = true; ses.persist(); } else if (Date.now() - t0 > 14000) { clearInterval(iv); this.trouble = { title: 'Niente connessione', text: 'Controlla la rete del telefono e riprova.', retry: () => this.create(name) }; this.draw(); }
     }, 100);
   }
   join(code, name) { this.setName(name); this.enter(code, savedRoom(code), { waiting: 'Cerco il tavolo', wantJoin: name }); }
   resume() { if (this.back) this.enter(this.back.code, this.back); }
-  sit(name, after) { this.setName(name); this.gate = null; this.ses.room.cancel('join'); const S = this.ses.room.S; this.wantJoin = name; this.act('join', S.phase === 'play' || S.phase === 'end' ? { name, after } : { name }); }
+  sit(name, after) { this.setName(name); this.gate = null; this.ses.room.cancel('join'); const S = this.ses.room.S; this.wantJoin = name; this.act('join', S.phase === 'play' || S.phase === 'end' ? { name, sex: this.sex, after } : { name, sex: this.sex }); }
   goHome() {
     const { ses } = this; const stay = ses && ses.room.member; if (ses) { if (stay) ses.close(); else ses.forget(); }
     Object.assign(this, quiet(), { ses: null, dir: null, invite: null }); this.back = lastRoom(); history.replaceState(null, '', location.pathname); keepAwake(false); this.draw();
@@ -87,7 +88,7 @@ class App {
   act(k, a = {}, { step = false } = {}) { const id = this.ses.room.act(k, a, { step: step === true ? this.dir.V.step : step }); this.draw(); return id; }
   roll() { this.rolling = this.dir.V.step; buzz(30); this.view?.spin?.(); this.act('roll', {}, { step: true }); }
   pickPawn(w) { this.wish = w; play('pop'); buzz(15); this.ses.room.cancel('pawn'); this.act('pawn', { w }); }
-  rename(n) { this.setName(n); this.act('rename', { name: n }); }
+  rename(n) { this.setName(n); this.act('rename', { name: n, sex: this.sex }); }
   toggleMute() { setMute(!audio.mute); if (!audio.mute) { unlock(); play('tap'); } this.draw(); }
   toggleMap() { this.wide = !this.wide; this.view?.overview(this.wide); this.draw(); }
 
@@ -121,7 +122,7 @@ class App {
   atDoor(S) {
     const { room } = this.ses;
     if (this.claim) { const c = S.claims.find(x => x.id === this.claim.id); if (c && c.ok === 1) { const seat = this.ses.takeSeat(this.claim.target); this.enter(seat.code, seat); this.ses.keep = true; this.toast('Eccoti al tuo posto'); return; } if (c && c.ok === 0) { this.claim = null; this.toast('Il capotavola non ha confermato'); } }
-    if (!room.member && this.wantJoin && !this.gate && !this.claim && (S.phase === 'lobby' || S.phase === 'seats') && !room.pending('join')) this.act('join', { name: this.wantJoin });
+    if (!room.member && this.wantJoin && !this.gate && !this.claim && (S.phase === 'lobby' || S.phase === 'seats') && !room.pending('join')) this.act('join', { name: this.wantJoin, sex: this.sex });
     if (room.member) { this.wantJoin = null; this.gate = null; this.claim = null; if (disk.get('last') !== this.ses.code) this.ses.persist(); }
   }
   /** Qualcuno chiede di riprendere un posto: lo decide il capotavola. */

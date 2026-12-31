@@ -94,7 +94,7 @@ export class Phone {
     throw new Error(why);
   }
   async tap(sel, ms = 8000) { await this.press(this.page.locator(sel), ms).catch(async e => { throw new Error(`${this.name} non riesce a toccare "${sel}": ${e.message}\n${await this.table.dump()}`); }); }
-  async call(n) { await this.page.fill('input[name=soprannome]', n); }
+  async call(n) { await this.page.fill('input[name=soprannome]', n); await this.tap(`[data-sex=${/a$/i.test(n) ? 'f' : 'm'}]`); }
   async S() { return this.page.evaluate(() => window.sud.ses?.room.S); }
   get pid() { return this.page.evaluate(() => window.sud.ses?.pid); }
   async brief() { return this.page.evaluate(() => { const a = window.sud, r = a.ses?.room, S = r?.S; return JSON.stringify({ ruolo: r?.role, rete: r?.net?.names?.(), v: S && `${S.term}.${S.rev}`, fase: S?.phase, turno: S?.turnNo, ph: S?.ph, coda: r?.outbox.map(o => o.cmd.k), cur: a.dir?.cur?.k, idle: a.dir?.idle, guaio: a.trouble?.title, vista: document.querySelector('main')?.className }); }); }

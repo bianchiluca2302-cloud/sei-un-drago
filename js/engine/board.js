@@ -41,8 +41,8 @@ const c = (g, i, s, t, d) => ({ g, i, s: s.split('/'), t, d });
 export const CELLS = [
   /* 0 */ c('start', 'flag', 'START', 'Si parte', 'Pedine pronte, bicchieri pure.'),
   /* 1 */ c('tutti', 'cheers', 'BEVONO/TUTTI', 'Cin cin generale', 'Bevono tutti, nessuno escluso.'),
-  /* 2 */ c('scegli', 'hand', 'TU E IL/PIÙ VICINO', 'Gomito a gomito', 'Bevi tu e beve la persona più vicina a te.'),
-  /* 3 */ c('scegli', 'hand', 'IL PIÙ/VICINO', 'Vicino sfortunato', 'Beve solo la persona più vicina a te. Tu ti godi lo spettacolo.'),
+  /* 2 */ c('scegli', 'hand', 'TU E IL/PIÙ VICINO', 'Gomito a gomito', 'Bevi tu e beve chi ti siede accanto. Tra destra e sinistra decide il drago.'),
+  /* 3 */ c('scegli', 'hand', 'IL PIÙ/VICINO', 'Vicino sfortunato', 'Beve solo chi ti siede accanto. Tra destra e sinistra decide il drago.'),
   /* 4 */ c('scegli', 'face', 'CHI HAI/DI FRONTE', 'Faccia a faccia', 'Beve la persona seduta di fronte a te.'),
   /* 5 */ c('muovi', 'wing', 'VAI/ALLA 32', 'Passaggio in volo', 'Il drago ti dà uno strappo: vola alla casella 32.'),
   /* 6 */ c('bevi', 'mug', 'BEVI', 'Primo sorso', 'Bevi. Per scaldarsi va benissimo.'),
@@ -115,10 +115,6 @@ export const CELLS = [
 
 /** Testi delle scelte, separati dallo stato: lo stato porta solo numeri e identificativi. */
 export const PICK_TEXT = {
-  2: 'Chi è la persona più vicina a te?',
-  3: 'Chi è la persona più vicina a te?',
-  4: 'Chi è seduto di fronte a te?',
-  7: 'Chi è seduto di fronte a te?',
   9: 'Con chi bevi?',
   12: 'Chi beve due volte?',
   15: 'Quale ragazza beve?',
@@ -131,7 +127,6 @@ export const PICK_TEXT = {
   52: 'Chi è il più piccolo del gruppo?',
   '52b': 'Chi beve con te?',
   54: 'Chi beve con te?',
-  67: 'Chi è seduto di fronte a te?',
   69: 'Chi sono i due del bacio?',
 };
 /** Tasto per rispondere "nessuno" dove ha senso. */

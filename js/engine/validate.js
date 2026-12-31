@@ -2,7 +2,7 @@
 // con quello buono che ha gia'. Qui si controlla tutto cio' che il motore poi usa senza farsi domande.
 
 import { GOAL } from './board.js';
-import { PAWNS, MAX_PLAYERS, SCHEMA, ACK_RING, MAX_CLAIMS, PHASE_CELLS } from './engine.js';
+import { PAWNS, MAX_PLAYERS, SCHEMA, ACK_RING, MAX_CLAIMS, PHASE_CELLS, STATS, HISTORY } from './engine.js';
 import { cleanName } from './names.js';
 
 /** Identificativi generati da noi: p/s/c piu' 9 caratteri non ambigui. Nessun nome di proprieta' JS ha questa forma. */
@@ -66,6 +66,7 @@ function check(s) {
   if (!isObj(s) || s.v !== SCHEMA || !isCode(s.code)) return false;
   if (!['term', 'rev', 'step', 'game', 'turnNo', 'chain', 'fxn'].every(k => isInt(s[k], 0, 1e9)) || !isInt(s.quake, 0, 1)) return false;
   if (!isId(s.host) || !isId(s.owner) || !PHASES.includes(s.phase) || !isTime(s.born) || !isTime(s.upd)) return false;
+  if (s.hs !== undefined && !isInt(s.hs, 1, 1e6)) return false;
   if (!isStr(s.seed, 48) || !s.seed || !isObj(s.opt) || typeof s.opt.exact !== 'boolean') return false;
   if (!Array.isArray(s.players) || s.players.length > MAX_PLAYERS) return false;
 
@@ -78,6 +79,10 @@ function check(s) {
     if (p.pawn !== null && (!PAWNS.includes(p.pawn) || pawns.has(p.pawn))) return false;
     if (p.pawn) pawns.add(p.pawn);
     if (!isInt(p.pos, 0, GOAL) || !isInt(p.sips, 0, 1e6) || !isInt(p.skip, 0, 999) || !isInt(p.beer, 0, 1) || !isInt(p.bath, 0, 1) || !isInt(p.n, 0, 1e9)) return false;
+    // campi nuovi della versione 8: chi riprende una partita piu' vecchia non li ha
+    if (p.sex !== undefined && ![null, 'm', 'f'].includes(p.sex)) return false;
+    if (p.h !== undefined && !list(p.h, HISTORY + 2, x => isInt(x, 0, GOAL))) return false;
+    if (p.st !== undefined && !(isObj(p.st) && STATS.every(k => isInt(p.st[k], 0, 1e6)))) return false;
   }
   const has = id => typeof id === 'string' && ids.has(id);
 

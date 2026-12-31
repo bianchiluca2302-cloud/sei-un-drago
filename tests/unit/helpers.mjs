@@ -24,9 +24,9 @@ export function send(s, p, k, a = {}, opts = {}) {
   return r.state;
 }
 
-export function lobby(count, { seed = 'seme' } = {}) {
-  let s = newRoom({ code: 'CDFGHJ', id: IDS[0], name: NAMES[0], seed, now: NOW });
-  for (let i = 1; i < count; i++) s = send(s, IDS[i], 'join', { name: NAMES[i] });
+export function lobby(count, { seed = 'seme', sex = '' } = {}) {
+  let s = newRoom({ code: 'CDFGHJ', id: IDS[0], name: NAMES[0], sex: sex[0], seed, now: NOW });
+  for (let i = 1; i < count; i++) s = send(s, IDS[i], 'join', { name: NAMES[i], sex: sex[i] });
   return s;
 }
 

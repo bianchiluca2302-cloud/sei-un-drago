@@ -23,6 +23,8 @@ export function why(S, me) {
   if (ph.sel && ph.sel !== me && ph.a !== me) return `Ti ha scelto ${nameOf(S, ph.sel)}.`;
   if (ph.sel && ph.sel !== me && ph.a === me && ph.sel !== ph.a) return `${nameOf(S, ph.sel)} ha scelto, e tu bevi in compagnia.`;
   if (ph.a === me) return cell.d;
+  if ([2, 3].includes(ph.c)) return `Siedi accanto a ${a}.`;
+  if ([4, 7, 67].includes(ph.c)) return `Siedi di fronte a ${a}.`;
   return `${a} è sulla casella ${ph.c}: ${cell.t.toLowerCase().replace('t-shirt', 'T-shirt')}.`;
 }
 
@@ -33,7 +35,7 @@ export function noteText(S, f) {
     case 'salvo': return `È uscito ${f.v}: ${n} la scampa.`;
     case 'salvi': return 'Nessun numero sfortunato: la scampate tutti.';
     case 'nessuno': return 'Stavolta non tocca a nessuno.';
-    case 'nessuna': return 'Nessuna ragazza al tavolo: si va avanti.';
+    case 'nessuna': return 'Nessuna ragazza da chiamare in causa: si va avanti.';
     case 'primo': return `Davanti a ${n} non c’è nessuno: bicchieri fermi.`;
     case 'gia': return 'Il terremoto c’è già stato in questo turno: si prosegue.';
     case 'giri': return 'Troppi giri di giostra: il drago si ferma qui.';

@@ -26,7 +26,7 @@ test('chiavi ereditate: "constructor" e "__proto__" non mandano in errore l’ar
 });
 
 test('lo stato ricevuto e controllato in ogni parte che il motore usa', () => {
-  const base = { drink: landOn(4, 1), pick: landOn(4, 7), ask: landOn(4, 26), all: landOn(4, 42), opt: landOn(4, 29), quake: landOn(4, 65, { pos: { [B]: 7, [C]: 20, [D]: 30 } }) };
+  const base = { drink: landOn(4, 1), pick: landOn(4, 12), ask: landOn(4, 26), all: landOn(4, 42), opt: landOn(4, 29), quake: landOn(4, 65, { pos: { [B]: 7, [C]: 20, [D]: 30 } }) };
   for (const k of Object.keys(base)) assert.ok(validState(base[k]), k);
   const bad = (k, fn, why) => { const s = copy(base[k]); fn(s); assert.ok(!validState(s), why); };
   bad('drink', s => { s.ph.c = 8; }, 'una casella libera non fa bere');
@@ -53,7 +53,7 @@ test('lo stato ricevuto e controllato in ogni parte che il motore usa', () => {
 });
 
 test('un errore imprevisto scarta il comando e lascia lo stato intatto', () => {
-  const s = copy(landOn(4, 7)); s.ph.c = 999; // stato rotto che il controllo non farebbe passare
+  const s = copy(landOn(4, 12)); s.ph.c = 999; // stato rotto che il controllo non farebbe passare
   const before = JSON.stringify(s); let seen = null;
   const r = apply(s, { id: cid(), p: A, k: 'pick', a: { ids: [B] }, st: s.step, n: playerOf(s, A).n + 1 }, { now: NOW, onError: e => { seen = e; } });
   assert.equal(r.code, 'error'); assert.equal(r.changed, false); assert.equal(r.state, s); assert.ok(seen); assert.equal(JSON.stringify(s), before);

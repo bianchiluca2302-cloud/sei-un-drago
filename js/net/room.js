@@ -465,8 +465,8 @@ export class Room {
   }
 
   /** Apre una stanza nuova: chi la crea e' il primo arbitro. */
-  create(name, seed) {
-    this.S = newRoom({ code: this.code, id: this.me.pid, name, seed, now: Date.now() });
+  create(name, seed, sex) {
+    this.S = newRoom({ code: this.code, id: this.me.pid, name, sex, seed, now: Date.now() });
     this.becomeHost();
   }
 

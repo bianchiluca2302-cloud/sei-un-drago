@@ -3,6 +3,7 @@ import { html, Btn, Icon, Avatar, Name, Title, Big, Segments, Laurel, Round, Die
 import { CELLS, OPTION_TEXT, NONE_TEXT, GROUPS } from '../engine/board.js';
 import { playerOf, awaited, mayForce, managerOf, ranking } from '../engine/engine.js';
 import { nameOf, why, noteText, pickTitle, pickHint, list } from './texts.js';
+import { Stats } from './stats.js';
 import { play, buzz } from '../app/sound.js';
 
 const AT = { step: true };
@@ -134,7 +135,7 @@ function End({ app, S, me, boss }) {
   return html`<div class="end ivory"><div class="scroll"><${Title} over="Partita finita" w=${w - 40} s=${40}>${S.win === me ? 'Sei un drago!' : 'C’è un drago!'}<//>
     <div class="stand">${stand.map((p, i) => (p ? html`<span key=${p.id} class=${cx('st-p', i === 1 && 'one')}><${Avatar} id=${p.pawn} s=${(i === 1 ? 92 : 68) * (innerHeight < 700 ? 0.8 : 1)} crown=${i === 1} /><b>${p.pos >= 71 ? 'Nido' : p.pos}</b></span>` : null))}</div>
     <div class="best"><${Laurel} /><div><small>Il drago di stasera</small><${Big} t=${win.name.toUpperCase()} w=${w - 150} s=${30} /><small>${win.sips === 1 ? '1 sorso' : `${win.sips} sorsi`}</small></div><${Laurel} flip /></div>
-    <${Segments} value=${tab} onPick=${setTab} items=${[['nido', 'Classifica'], ['sorsi', 'Sorsi']]} />
-    <ol class="ranks">${list.map((p, i) => html`<li key=${p.id} class=${cx(p.id === me && 'me')}><b class="n">${i + 1}</b><${Avatar} id=${p.pawn} s=${42} /><span class="who"><b>${p.name}</b><small>${tab === 'nido' ? place(p) : top > 0 && p.sips === top ? 'gola di drago' : place(p)}</small></span><span class="sips">${tab === 'nido' ? (p.pos >= 71 ? html`<${Icon} n="crown" s=${26} />` : p.pos) : html`<${Icon} n="drop" s=${16} />${p.sips}`}</span></li>`)}</ol></div>
+    <${Segments} value=${tab} onPick=${setTab} items=${[['nido', 'Classifica'], ['sorsi', 'Sorsi'], ['numeri', 'Statistiche']]} />
+    ${tab === 'numeri' ? html`<${Stats} S=${S} rows=${rows} me=${me} place=${place} />` : html`<ol class="ranks">${list.map((p, i) => html`<li key=${p.id} class=${cx(p.id === me && 'me')}><b class="n">${i + 1}</b><${Avatar} id=${p.pawn} s=${42} /><span class="who"><b>${p.name}</b><small>${tab === 'nido' ? place(p) : top > 0 && p.sips === top ? 'gola di drago' : place(p)}</small></span><span class="sips">${tab === 'nido' ? (p.pos >= 71 ? html`<${Icon} n="crown" s=${26} />` : p.pos) : html`<${Icon} n="drop" s=${16} />${p.sips}`}</span></li>`)}</ol>`}</div>
     <footer class="bar">${isBoss ? html`<${Btn} big icon="again" off=${room.pending('rematch') || S.players.length < 2} onTap=${() => app.act('rematch')}>Rivincita<//><div class="pair-soft"><${Btn} tone="soft" off=${S.players.length < 2} onTap=${() => app.act('seats')}>Nuovi posti<//><${Btn} tone="soft" onTap=${() => app.act('lobby')}>Torna alla lobby<//></div>` : html`<p class="wait"><span><b>${nameOf(S, boss)}</b> può far partire la rivincita</span></p>`}</footer></div>`;
 }

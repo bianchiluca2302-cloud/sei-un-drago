@@ -1,6 +1,6 @@
 // Sala d'attesa: invito, pedine, giocatori, regole di casa.
 import { html, Btn, Icon, Pawn, Avatar, Faces, Pill, Title, Segments, Name, Sheet, useState, useMemo, cx } from './kit.js';
-import { NameField } from './home.js';
+import { NameField, SexField } from './home.js';
 import { cleanName, sameName } from '../engine/names.js';
 import { PAWNS, MIN_PLAYERS, MAX_PLAYERS, managerOf } from '../engine/engine.js';
 import { PAWN_INFO } from '../gfx/pawn-info.js';
@@ -43,9 +43,9 @@ export function Lobby({ app, S }) {
 }
 
 function Rename({ app, S, me, onClose }) {
-  const [v, setV] = useState(me.name); const [err, setErr] = useState(null);
-  const ok = () => { const n = cleanName(v); if (!n) return setErr('Scrivi un nome che si possa leggere.'); const t = S.players.find(p => p.id !== me.id && sameName(p.name, n)); if (t) return setErr(`C’è già ${t.name} al tavolo: aggiungi qualcosa per distinguervi.`); if (n !== me.name) app.rename(n); onClose(); };
-  return html`<${Sheet} title="Cambia nome" onClose=${onClose}><${NameField} label="Il tuo nome" value=${v} error=${err} onInput=${x => { setV(x); setErr(null); }} onEnter=${ok} /><${Btn} onTap=${ok}>Salva<//><//>`;
+  const [v, setV] = useState(me.name); const [sex, setSex] = useState(me.sex); const [err, setErr] = useState(null);
+  const ok = () => { const n = cleanName(v); if (!n) return setErr('Scrivi un nome che si possa leggere.'); const t = S.players.find(p => p.id !== me.id && sameName(p.name, n)); if (t) return setErr(`C’è già ${t.name} al tavolo: aggiungi qualcosa per distinguervi.`); if (sex && sex !== me.sex) app.setSex(sex); if (n !== me.name || sex !== me.sex) app.rename(n); onClose(); };
+  return html`<${Sheet} title="Chi sei" onClose=${onClose}><${NameField} label="Il tuo nome" value=${v} error=${err} onInput=${x => { setV(x); setErr(null); }} onEnter=${ok} /><${SexField} value=${sex} onPick=${setSex} /><${Btn} onTap=${ok}>Salva<//><//>`;
 }
 
 /** Conferma. Con danger il tasto in evidenza e' quello che non fa danni. */

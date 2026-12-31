@@ -37,15 +37,24 @@ export function die(seed, step, pid) {
   return (h >>> 0) % 6 + 1;
 }
 
-export function newPlayer(id, name) {
-  return { id, name, pawn: null, pos: 0, sips: 0, skip: 0, beer: 0, bath: 0, n: 0 };
+/** Conti della partita: t turni, r tiri, d somma dei dadi, x sei usciti, up/dn caselle avanti e indietro, b bevute, m la piu' grossa, g sorsi fatti bere scegliendo. */
+export const STATS = ['t', 'r', 'd', 'x', 'up', 'dn', 'b', 'm', 'g'];
+const blank = () => Object.fromEntries(STATS.map(k => [k, 0]));
+/** h = casella a intervalli regolari di turni (ogni s.hs turni), per disegnare l'andamento a fine partita. */
+const fresh = () => ({ pos: 0, sips: 0, skip: 0, beer: 0, bath: 0, st: blank(), h: [] });
+export const HISTORY = 40;
+/** 'm', 'f' oppure null se non si sa (partite cominciate con una versione vecchia). */
+const cleanSex = x => (x === 'm' || x === 'f' ? x : null);
+
+export function newPlayer(id, name, sex) {
+  return { id, name, sex: cleanSex(sex), pawn: null, ...fresh(), n: 0 };
 }
 
-export function newRoom({ code, id, name, seed, now }) {
+export function newRoom({ code, id, name, seed, now, sex }) {
   return {
     v: SCHEMA, code, term: 0, rev: 0, host: id, owner: id,
     phase: 'lobby', born: now, upd: now, game: 0, opt: { exact: false },
-    seed, step: 1, players: [newPlayer(id, name)], gone: [], seats: null,
+    seed, step: 1, players: [newPlayer(id, name, sex)], gone: [], seats: null,
     turn: null, turnNo: 0, ph: null, q: [], chain: 0, quake: 0,
     fx: [], fxn: 0, extra: [], claims: [], acks: {}, win: null,
   };
@@ -70,6 +79,17 @@ export function othersOf(s, id) {
   const out = [];
   for (let k = 1; k < s.players.length; k++) out.push(leftOf(s, id, k));
   return out;
+}
+
+/** La persona accanto: destra e sinistra sono ugualmente vicine, quindi tra le due decide la sorte (uguale per ogni arbitro). */
+export const nearOf = (s, id) => (die(s.seed, s.step, id + '~') % 2 ? leftOf(s, id) : rightOf(s, id));
+/** Chi siede dall'altra parte del tavolo tondo: una persona sola, oppure tutte quelle nel terzo di tavolo opposto. */
+export function facingOf(s, id, all = false) {
+  const n = s.players.length; const off = k => Math.abs(2 * k - n);
+  const seats = Array.from({ length: n - 1 }, (_, i) => i + 1);
+  if (all) return seats.filter(k => 3 * off(k) <= n).map(k => leftOf(s, id, k));
+  const best = seats.filter(k => off(k) === n % 2);
+  return [leftOf(s, id, best[die(s.seed, s.step, id + '~') % best.length])];
 }
 
 /** Chi ha i comandi da capotavola: chi ha creato la stanza, o un sostituto se e' assente. */
@@ -153,8 +173,8 @@ class Game {
 
   start() {
     const s = this.s;
-    for (const p of s.players) Object.assign(p, { pos: 0, sips: 0, skip: 0, beer: 0, bath: 0 });
-    s.phase = 'play'; s.game++; s.win = null; s.seats = null; s.extra = []; s.q = []; s.ph = null;
+    for (const p of s.players) Object.assign(p, fresh());
+    s.hs = 1; s.phase = 'play'; s.game++; s.win = null; s.seats = null; s.extra = []; s.q = []; s.ph = null;
     s.seed = `${s.seed.split('.')[0]}.${s.game}`; s.turnNo = 0;
     this.turn(s.players[0].id);
   }
@@ -162,8 +182,28 @@ class Game {
   turn(id) {
     const s = this.s;
     s.turn = id; s.turnNo++; s.chain = 0; s.quake = 0; s.q = [];
+    this.count(id, 't'); this.sample();
     this.fx('turn', { p: id });
     this.phase({ k: 'roll', by: id, a: id });
+  }
+
+  /** Aggiunge al conto di un giocatore. */
+  count(id, k, n = 1) { const p = this.P(id); if (p) { p.st ||= blank(); p.st[k] += n; } }
+  rolled(id, v) { this.count(id, 'r'); this.count(id, 'd', v); if (v === 6) this.count(id, 'x'); }
+  /** Sorsi bevuti davvero. */
+  sip(id, n) {
+    const p = this.P(id);
+    if (!n) return;
+    p.sips += n; this.count(id, 'b'); p.st.m = Math.max(p.st.m, n);
+  }
+  /** Segna dove sono tutti. Quando i punti diventano troppi se ne tiene uno su due: lo stato resta piccolo. */
+  sample(last) {
+    const s = this.s; s.hs ||= 1;
+    if (!last && (s.turnNo - 1) % s.hs) return;
+    for (const p of s.players) (p.h ||= []).push(p.pos);
+    if (last || s.players[0].h.length <= HISTORY) return;
+    for (const p of s.players) p.h = p.h.filter((_, i) => i % 2 === 0);
+    s.hs *= 2;
   }
 
   endTurn() {
@@ -183,6 +223,7 @@ class Game {
     const p = this.P(id);
     if (!p || p.pos === to) return;
     this.fx(how, { p: id, f: p.pos, t: to });
+    this.count(id, to > p.pos ? 'up' : 'dn', Math.abs(to - p.pos));
     p.pos = to;
   }
 
@@ -199,6 +240,7 @@ class Game {
 
   win(id) {
     const s = this.s;
+    this.sample(true);
     s.win = id; s.phase = 'end'; s.ph = null; s.q = []; s.extra = []; s.step++;
     this.fx('win', { p: id });
   }
@@ -211,7 +253,7 @@ class Game {
     for (const id of Object.keys(d)) if (this.P(id) && d[id] > 0) ok[id] = d[id];
     if (!Object.keys(ok).length) return this.note('nessuno', c, a);
     const ph = { k: 'drink', c, a, d: ok, ok: {} };
-    if (sel) ph.sel = sel;
+    if (sel) { ph.sel = sel; for (const id of Object.keys(ok)) if (id !== sel) this.count(sel, 'g', ok[id]); }
     this.phase(ph);
   }
   drinkAll(c, a, ids, n = 1, sel) {
@@ -337,7 +379,7 @@ class Game {
   toLobby() {
     const s = this.s;
     s.phase = 'lobby'; s.seats = null; s.ph = null; s.q = []; s.extra = []; s.turn = null; s.win = null; s.step++;
-    for (const p of s.players) Object.assign(p, { pos: 0, sips: 0, skip: 0, beer: 0, bath: 0 });
+    for (const p of s.players) Object.assign(p, fresh());
   }
 }
 
@@ -376,19 +418,25 @@ const rollAll = (g, a, c) => g.everyoneRolls(c, a);
 const choose = (g, a, c) => g.option(c, a);
 const others = (g, a) => othersOf(g.s, a);
 const everyone = (g, a) => [a, ...othersOf(g.s, a)];
+/** Maschi o ragazze: si sa da quando si scrive il nome. Se di qualcuno manca, si chiede a tutti come una volta. */
+const bySex = (x, none) => (g, a, c) => {
+  if (g.s.players.some(p => !p.sex)) return g.ask(c, a);
+  const ids = everyone(g, a).filter(id => g.P(id).sex === x);
+  if (ids.length) g.drinkAll(c, a, ids); else g.note(none, c, a);
+};
 const pickOther = (min, max) => (g, a, c) => g.pick(c, a, a, others(g, a), min, max);
 
 const EFFECTS = {
   1: (g, a, c) => g.drinkAll(c, a, everyone(g, a)),
-  2: pickOther(1, 1),
-  3: pickOther(1, 1),
-  4: pickOther(1, 1),
+  2: (g, a, c) => g.drinkAll(c, a, [a, nearOf(g.s, a)]),
+  3: (g, a, c) => g.drinkAll(c, a, [nearOf(g.s, a)]),
+  4: (g, a, c) => g.drinkAll(c, a, facingOf(g.s, a)),
   5: (g, a, c) => g.go(c, a),
   6: drinkSelf,
-  7: pickOther(1, 99),
+  7: (g, a, c) => g.drinkAll(c, a, facingOf(g.s, a, true)),
   8: free,
   9: pickOther(1, 1),
-  10: askAll,
+  10: bySex('m', 'nessuno'),
   11: (g, a, c) => g.drinkAll(c, a, [leftOf(g.s, a)]),
   12: pickOther(1, 1),
   13: (g, a, c) => { g.then(['fly', a, 0]); drinkSelf(g, a, c); },
@@ -397,11 +445,14 @@ const EFFECTS = {
     const hi = Math.max(...pos), lo = Math.min(...pos);
     g.drinkAll(c, a, everyone(g, a).filter(id => [hi, lo].includes(g.P(id).pos)));
   },
-  15: pickOther(0, 1),
+  15: (g, a, c) => {
+    const ids = others(g, a).filter(id => g.P(id).sex !== 'm'); const sure = ids.every(id => g.P(id).sex);
+    if (ids.length) g.pick(c, a, a, ids, sure ? 1 : 0, 1); else g.note('nessuna', c, a);
+  },
   16: pickOther(0, 1),
   17: (g, a, c) => { g.P(a).skip++; drinkSelf(g, a, c); },
   18: free,
-  19: askAll,
+  19: bySex('f', 'nessuna'),
   20: (g, a, c) => { g.then(['again', a]); drinkSelf(g, a, c); },
   21: (g, a, c) => { g.P(a).beer = 1; g.info(c, a); },
   22: (g, a, c) => {
@@ -460,13 +511,13 @@ const EFFECTS = {
     g.note('terremoto', c, a);
   },
   66: askAll,
-  67: pickOther(1, 99),
+  67: (g, a, c) => g.drinkAll(c, a, facingOf(g.s, a, true), 2),
   68: free,
   69: (g, a, c) => g.pick(c, a, a, everyone(g, a), 2, 2),
   70: askAll,
 };
 
-/** Dopo la scelta di una o piu' persone. */
+/** Dopo la scelta di una o piu' persone. 2, 3, 4, 7 e 67 non si scelgono piu': restano per chi riprende una partita salvata prima. */
 const ON_PICK = {
   2: (g, a, ids) => g.drinkAll(2, a, [a, ...ids], 1, a),
   3: (g, a, ids) => g.drinkAll(3, a, ids, 1, a),
@@ -542,10 +593,11 @@ const COMMANDS = {
     const name = cleanName(a.name);
     if (!name) return 'noname';
     if (s.players.some(q => sameName(q.name, name))) return 'name';
-    const pl = newPlayer(p, name);
+    const pl = newPlayer(p, name, a.sex);
     if (s.phase === 'play' || s.phase === 'end') {
       const i = idxOf(s, a.after);
       if (i < 0) return 'where';
+      pl.h = (s.players[0].h || []).map(() => 0); // l'andamento parte da START, allineato agli altri
       s.players.splice(i + 1, 0, pl);
     } else s.players.push(pl);
     if (s.phase !== 'lobby') pl.pawn = freePawns(s).includes(a.w) ? a.w : freePawns(s)[0];
@@ -565,6 +617,7 @@ const COMMANDS = {
     if (!name) return 'noname';
     if (g.s.players.some(q => q.id !== p && sameName(q.name, name))) return 'name';
     g.P(p).name = name;
+    if (cleanSex(a.sex)) g.P(p).sex = a.sex;
   },
   pawn(g, p, a) {
     if (g.s.phase !== 'lobby') return 'no';
@@ -664,12 +717,12 @@ const COMMANDS = {
     if (!inPlay(g, cmd)) return 'stale';
     const s = g.s, ph = s.ph;
     if (ph.k === 'all') {
-      if (!ph.r[p]) { ph.r[p] = die(s.seed, s.step, p); g.settle(); }
+      if (!ph.r[p]) { ph.r[p] = die(s.seed, s.step, p); g.rolled(p, ph.r[p]); g.settle(); }
       return;
     }
     if (ph.by !== p || (ph.k !== 'roll' && ph.k !== 'die')) return 'no';
     const v = die(s.seed, s.step, p);
-    s.ph = null;
+    s.ph = null; g.rolled(p, v);
     g.fx('die', ph.k === 'die' ? { p, v, c: ph.c } : { p, v });
     if (ph.k === 'roll') g.advance(p, v); else ON_DIE[ph.c](g, ph.a, v);
     g.run();
@@ -712,7 +765,7 @@ const COMMANDS = {
     if (ph.k !== 'drink' || !ph.d[p]) return 'no';
     if (ph.ok[p]) return 'ok';
     ph.ok[p] = 1;
-    g.P(p).sips += ph.d[p];
+    g.sip(p, ph.d[p]);
     g.settle();
   },
   okx(g, p, a) {
@@ -720,7 +773,7 @@ const COMMANDS = {
     const x = s.extra.find(y => y.id === a.id && y.p === p);
     if (!x) return 'ok';
     s.extra = s.extra.filter(y => y !== x);
-    g.P(p).sips += x.n;
+    g.sip(p, x.n);
   },
   ans(g, p, a, cmd) {
     if (!inPlay(g, cmd)) return 'stale';
@@ -730,7 +783,7 @@ const COMMANDS = {
     const v = a.v;
     if (v !== 0 && v !== 1 && !(v === 3 && (ph.c === 26 || ph.c === 27))) return 'no';
     ph.r[p] = v;
-    g.P(p).sips += v;
+    g.sip(p, v);
     g.settle();
   },
   kiss(g, p, a, cmd) {
@@ -841,7 +894,7 @@ const cells = o => Object.keys(o).map(Number);
 export const PHASE_CELLS = {
   pick: cells(ON_PICK), opt: cells(ON_OPTION), die: cells(ON_DIE), all: cells(ALL_HIT), go: cells(ON_GO),
   ask: [10, 19, 26, 27, 43, 60, 61, 63, 66, 70], info: [21, 39], kiss: [69], pause: [65],
-  drink: [1, 2, 3, 4, 6, 7, 9, 11, 12, 13, 14, 15, 16, 17, 20, 22, 23, 24, 25, 29, 30, 31, 32, 33, 34, 36, 37, 40, 41, 42, 44, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 59, 64, 67, 69],
+  drink: [1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 22, 23, 24, 25, 29, 30, 31, 32, 33, 34, 36, 37, 40, 41, 42, 44, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 59, 64, 67, 69],
 };
 export const TASK_KINDS = Object.keys(TASKS);
 

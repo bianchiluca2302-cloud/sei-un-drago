@@ -25,7 +25,7 @@ function moveFor(s, r) {
 
 function playGame(n, seed, exact, chaos) {
   const r = rng(seed * 7919 + n);
-  let s = started(n, { seed: 's' + seed, exact });
+  let s = started(n, { seed: 's' + seed, exact, sex: seed % 4 ? 'mfmmffmfmfmf' : '' });
   const past = []; let steps = 0; let now = NOW; const cells = new Set(); let maxPerTurn = 0, perTurn = 0, turnNo = 0;
   while (s.phase === 'play') {
     assert.ok(++steps < 60000, `partita bloccata: ${n} giocatori, seme ${seed}, fase ${JSON.stringify(s.ph)}`);
@@ -54,6 +54,7 @@ function playGame(n, seed, exact, chaos) {
     assert.ok(validState(s), 'il controllo rifiuta uno stato legittimo: ' + JSON.stringify(s));
   }
   assert.equal(playerOf(s, s.win).pos, 71);
+  for (const p of s.players) { assert.equal(p.st.up - p.st.dn, p.pos, 'i passi tornano con la casella'); assert.equal(p.h.at(-1), p.pos); assert.equal(p.h.length, s.players[0].h.length); }
   assert.ok(validState(s));
   return { steps, turns: s.turnNo, cells, maxPerTurn, size: JSON.stringify(s).length };
 }
@@ -64,7 +65,7 @@ for (const n of [2, 3, 6, 12]) {
     for (let g = 0; g < games; g++) { const o = playGame(n, g, g % 3 === 0, g % 2 === 0); o.cells.forEach(c => cells.add(c)); turns += o.turns; size = Math.max(size, o.size); top = Math.max(top, o.maxPerTurn); }
     t.diagnostic(`${games} partite, media ${(turns / games).toFixed(1)} turni, stato massimo ${size} byte, al massimo ${top} passi in un turno`);
     assert.ok(cells.size > 45);
-    assert.ok(size < 9000);
+    assert.ok(size < 11000);
   });
 }
 test('il dado e equo e uguale per qualunque arbitro', () => {

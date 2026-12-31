@@ -15,19 +15,23 @@ cell(1, 'bevono tutti', () => {
   s = drinkUp(s); turnOf(s, B);
   for (const id of [A, B, C, D]) assert.equal(playerOf(s, id).sips, 1);
 });
-cell(2, 'bevi tu e il piu vicino indicato', () => {
-  let s = landOn(4, 2);
-  assert.equal(s.ph.k, 'pick'); assert.equal(s.ph.by, A); assert.ok(!s.ph.from.includes(A));
-  s = send(s, A, 'pick', { ids: [C] });
-  assert.deepEqual(drinkers(s), { [A]: 1, [C]: 1 });
-});
-cell([3, 4], 'beve solo chi viene indicato', () => {
-  for (const c of [3, 4]) {
-    let s = landOn(4, c);
-    s = send(s, A, 'pick', { ids: [D] });
-    assert.deepEqual(drinkers(s), { [D]: 1 });
-    assert.equal(s.ph.sel, A);
+const only = d => Object.keys(d).join();
+cell([2, 3], 'chi siede accanto, a destra o a sinistra, senza chiedere', () => {
+  for (const c of [2, 3]) {
+    const seen = new Set();
+    for (let k = 0; k < 40; k++) {
+      const s = landOn(5, c, { seedFilter: x => x.seed.startsWith('x') && Number(x.seed.slice(1).split('.')[0]) >= k * 5 }); const d = { ...drinkers(s) };
+      if (c === 2) { assert.equal(d[A], 1); delete d[A]; }
+      assert.ok([B, E].includes(only(d)), 'solo un vicino'); assert.equal(s.ph.sel, undefined); seen.add(only(d));
+    }
+    assert.equal(seen.size, 2, 'capitano tutti e due');
+    assert.ok(drinkers(landOn(2, c))[B]);
   }
+});
+cell(4, 'beve chi siede di fronte', () => {
+  assert.deepEqual(drinkers(landOn(4, 4)), { [C]: 1 }); assert.deepEqual(drinkers(landOn(6, 4)), { [D]: 1 }); assert.deepEqual(drinkers(landOn(2, 4)), { [B]: 1 });
+  assert.ok([C, D].includes(only(drinkers(landOn(5, 4))))); assert.ok([B, C].includes(only(drinkers(landOn(3, 4)))));
+  assert.deepEqual(drinkers(landOn(4, 4, { order: [A, D, B, C] })), { [B]: 1 }, 'conta il giro dei posti, non l’arrivo');
 });
 cell(5, 'vai alla 32 ed esegui', () => {
   let s = landOn(5, 5);
@@ -42,12 +46,10 @@ cell([6, 25, 30, 36, 41, 45], 'bevi', () => {
     s = drinkUp(s); turnOf(s, B); assert.equal(playerOf(s, A).sips, 1);
   }
 });
-cell(7, 'bevono tutti quelli di fronte indicati', () => {
-  let s = landOn(6, 7);
-  assert.equal(s.ph.min, 1); assert.equal(s.ph.max, 5);
-  send(s, A, 'pick', { ids: [] }, { code: 'no' });
-  s = send(s, A, 'pick', { ids: [C, D, E] });
-  assert.deepEqual(drinkers(s), { [C]: 1, [D]: 1, [E]: 1 });
+cell(7, 'bevono tutti quelli di fronte', () => {
+  const who = { 2: [B], 3: [B, C], 4: [C], 5: [C, D], 6: [C, D, E], 7: [D, E], 8: [D, E, F] };
+  for (const n of Object.keys(who)) assert.deepEqual(drinkers(landOn(Number(n), 7)), Object.fromEntries(who[n].map(id => [id, 1])), n + ' al tavolo');
+  assert.equal(Object.keys(drinkers(landOn(12, 7))).length, 5);
 });
 cell([8, 18, 28, 38, 48, 58, 68], 'libera: passa il turno', () => {
   for (const c of [8, 18, 28, 38, 48, 58, 68]) {
@@ -98,6 +100,25 @@ cell(15, 'indica una ragazza, o nessuna', () => {
   const t = send(s, A, 'pick', { ids: [D] });
   assert.deepEqual(drinkers(t), { [D]: 1 });
   s = send(s, A, 'pick', { ids: [] }); turnOf(s, B);
+  s = landOn(4, 15, { sex: 'mfmf' }); assert.deepEqual(s.ph.from, [B, D]); assert.equal(s.ph.min, 1);
+  assert.deepEqual(drinkers(landOn(4, 15, { sex: 'mmmf' })), { [D]: 1 }, 'una sola: niente da chiedere');
+  s = landOn(3, 15, { sex: 'fmm' }); turnOf(s, B); assert.equal(lastNote(s).m, 'nessuna');
+});
+test('maschi e ragazze: con il sesso scelto all’ingresso non si chiede nulla', () => {
+  assert.deepEqual(drinkers(landOn(4, 10, { sex: 'mfmf' })), { [A]: 1, [C]: 1 });
+  assert.deepEqual(drinkers(landOn(4, 19, { sex: 'mfmf' })), { [B]: 1, [D]: 1 });
+  let s = landOn(3, 10, { sex: 'fff' }); turnOf(s, B); assert.equal(lastNote(s).m, 'nessuno');
+  s = landOn(3, 19, { sex: 'mmm' }); turnOf(s, B); assert.equal(lastNote(s).m, 'nessuna');
+  assert.equal(landOn(3, 10, { sex: 'mm-' }).ph.k, 'ask', 'se di uno non si sa, si chiede');
+});
+test('statistiche: tiri, caselle, sorsi e andamento', () => {
+  let s = landOn(4, 12); const v = s.fx.filter(f => f.k === 'die').at(-1).v; s = send(s, A, 'pick', { ids: [C] }); s = drinkUp(s);
+  const a = playerOf(s, A).st, c = playerOf(s, C).st;
+  assert.deepEqual([a.t, a.r, a.d, a.up, a.dn, a.g, a.b], [1, 1, v, v, 0, 2, 0]); assert.deepEqual([c.b, c.m, c.g], [1, 2, 0]);
+  assert.equal(playerOf(s, A).h.length, 2); assert.equal(playerOf(s, A).h[1], 12);
+  s = send(s, 'p' + 'Z'.repeat(9), 'join', { name: 'Zoe', sex: 'f', after: B }); assert.deepEqual(s.players[2].h, [0, 0]); assert.equal(s.players[2].sex, 'f');
+  const old = JSON.parse(JSON.stringify(landOn(3, 6))); delete old.hs; for (const p of old.players) { delete p.st; delete p.h; delete p.sex; }
+  s = drinkUp(old); assert.equal(playerOf(s, A).sips, 1, 'una partita salvata con la versione 7 continua'); assert.equal(playerOf(s, A).st.b, 1);
 });
 cell(16, 'bevi tu e il primo che ride', () => {
   let s = landOn(4, 16);
@@ -278,7 +299,7 @@ cell(65, 'tutti indietro di 1, poi pausa saltabile', () => {
   turnOf(send(s, A, 'next'), B);
 });
 cell(67, 'di fronte a te ×2', () => {
-  let s = landOn(4, 67); s = send(s, A, 'pick', { ids: [B, C] }); assert.deepEqual(drinkers(s), { [B]: 2, [C]: 2 });
+  assert.deepEqual(drinkers(landOn(4, 67)), { [C]: 2 }); assert.deepEqual(drinkers(landOn(5, 67)), { [C]: 2, [D]: 2 });
 });
 cell(69, 'bacio: basta un no, senza dire di chi', () => {
   let s = landOn(4, 69); s = send(s, A, 'pick', { ids: [B, D] }); assert.equal(s.ph.k, 'kiss');
